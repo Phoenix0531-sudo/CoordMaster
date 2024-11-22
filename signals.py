@@ -59,9 +59,29 @@ class SignalHandler:
     def on_choose_target_PCS_clicked(self):
         self.ui.stackedWidget_2.setCurrentIndex(2)  # 切换到“平面坐标”页面
 
+    def get_proj_string_from_ellipsoid(self,ellipsoid):
+        """
+        根据用户选择的椭球名称获取对应的 PROJ 可识别的坐标系参数。
+        """
+        # 映射表: 椭球名称 -> PROJ 参数
+        ellipsoid_to_proj = {
+            "WGS84": "EPSG:4326",  # WGS84 坐标系 (全球标准)
+            "CGCS2000": "EPSG:4490",  # 中国 2000 国家大地坐标系
+            "北京54": "+proj=longlat +a=6378245 +rf=298.3 +no_defs",  # 北京54 坐标系
+            "国家80": "+proj=longlat +a=6378140 +rf=298.257 +no_defs"  # 西安80 坐标系
+        }
+
+        # 检查输入的 ellipsoid 是否在映射表中
+        if ellipsoid not in ellipsoid_to_proj:
+            raise ValueError(f"未知的椭球名称: {ellipsoid}")
+
+        # 返回对应的 PROJ 参数
+        return ellipsoid_to_proj[ellipsoid]
+
     def perform_conversion(self):
         try:
-            ellipsoid = self.ui.comboBox_3.currentText()
+            ellipsoid_text = self.ui.comboBox_3.currentText()
+            original_ellipsoid = self.get_proj_string_from_ellipsoid(ellipsoid_text)
             projection = self.selected_projection
 
             if self.ui.stackedWidget_1.currentIndex() == 0:  # 空间直角坐标 -> 大地坐标 / 平面坐标
@@ -70,7 +90,7 @@ class SignalHandler:
                 z = float(self.ui.lineEdit_5.text())
 
                 if self.ui.stackedWidget_2.currentIndex() == 1:  # 大地坐标
-                    lat, lon, h = self.converter.ecef_to_geodetic(x, y, z, ellipsoid)
+                    lat, lon, h = self.converter.ecef_to_geodetic(x, y, z, original_ellipsoid)
                     lat_dms = self.converter.convert_decimal_to_dms(lat, 'lat')
                     lon_dms = self.converter.convert_decimal_to_dms(lon, 'lon')
                     self.ui.lineEdit_15.setText(lat_dms)
@@ -78,7 +98,7 @@ class SignalHandler:
                     self.ui.lineEdit_17.setText(f"{h:.6f}")
 
                 elif self.ui.stackedWidget_2.currentIndex() == 2:  # 平面坐标
-                    self.handle_projection_conversion(x, y, z, ellipsoid, projection, self.custom_zone_width)
+                    self.handle_projection_conversion(x, y, z, original_ellipsoid, projection, self.custom_zone_width)
 
             elif self.ui.stackedWidget_1.currentIndex() == 1:  # 大地坐标 -> 空间直角坐标 / 平面坐标
                 lat_str = self.ui.lineEdit_6.text()
@@ -89,13 +109,13 @@ class SignalHandler:
                 lon = self.converter.convert_dms_to_decimal(lon_str)
 
                 if self.ui.stackedWidget_2.currentIndex() == 0:  # 空间直角坐标
-                    x, y, z = self.converter.geodetic_to_ecef(lat, lon, h, ellipsoid)
+                    x, y, z = self.converter.geodetic_to_ecef(lat, lon, h, original_ellipsoid)
                     self.ui.lineEdit_12.setText(f"{x:.4f}")
                     self.ui.lineEdit_13.setText(f"{y:.4f}")
                     self.ui.lineEdit_14.setText(f"{z:.4f}")
 
                 elif self.ui.stackedWidget_2.currentIndex() == 2:  # 平面坐标
-                    self.handle_projection_conversion(lat, lon, h, ellipsoid, projection, self.custom_zone_width)
+                    self.handle_projection_conversion(lat, lon, h, original_ellipsoid, projection, self.custom_zone_width)
 
 
             elif self.ui.stackedWidget_1.currentIndex() == 2:  # 平面坐标 -> 空间直角坐标 / 大地坐标
@@ -108,7 +128,7 @@ class SignalHandler:
 
                 if self.ui.stackedWidget_2.currentIndex() == 0:  # 空间直角坐标
 
-                    x_ecef, y_ecef, z_ecef = self.converter.gauss_kruger_to_ecef(x, y, h, ellipsoid)
+                    x_ecef, y_ecef, z_ecef = self.converter.gauss_kruger_to_ecef(x, y, h, original_ellipsoid)
 
                     self.ui.lineEdit_12.setText(f"{x_ecef:.4f}")
 
@@ -125,7 +145,7 @@ class SignalHandler:
 
                         zone = int((x + 180) / 6) + 1  # 确保带号是基于实际坐标进行计算
 
-                        lat, lon = self.converter.utm_to_geodetic(x, y, zone, ellipsoid)
+                        lat, lon = self.converter.utm_to_geodetic(x, y, zone, original_ellipsoid)
 
                     elif projection == "EPSG 3857":
 
@@ -133,7 +153,7 @@ class SignalHandler:
 
                     else:
 
-                        lat, lon = self.converter.gauss_kruger_to_geodetic(x, y, ellipsoid)
+                        lat, lon = self.converter.gauss_kruger_to_geodetic(x, y, original_ellipsoid)
 
                     lat_dms = self.converter.convert_decimal_to_dms(lat, 'lat')
 

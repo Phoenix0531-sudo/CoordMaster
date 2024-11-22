@@ -9,19 +9,18 @@
 ################################################################################
 
 from PySide6.QtCore import (QCoreApplication, QDate, QDateTime, QLocale,
-                            QMetaObject, QObject, QPoint, QRect,
-                            QSize, QTime, QUrl, Qt)
+    QMetaObject, QObject, QPoint, QRect,
+    QSize, QTime, QUrl, Qt)
 from PySide6.QtGui import (QAction, QBrush, QColor, QConicalGradient,
-                           QCursor, QFont, QFontDatabase, QGradient,
-                           QIcon, QImage, QKeySequence, QLinearGradient,
-                           QPainter, QPalette, QPixmap, QRadialGradient,
-                           QTransform)
+    QCursor, QFont, QFontDatabase, QGradient,
+    QIcon, QImage, QKeySequence, QLinearGradient,
+    QPainter, QPalette, QPixmap, QRadialGradient,
+    QTransform)
 from PySide6.QtWidgets import (QApplication, QCheckBox, QComboBox, QGroupBox,
-                               QHBoxLayout, QLabel, QLineEdit, QMainWindow,
-                               QMenu, QMenuBar, QPushButton, QRadioButton,
-                               QSizePolicy, QSpacerItem, QStackedWidget, QVBoxLayout,
-                               QWidget)
-
+    QHBoxLayout, QLabel, QLineEdit, QMainWindow,
+    QMenu, QMenuBar, QPushButton, QRadioButton,
+    QSizePolicy, QSpacerItem, QStackedWidget, QVBoxLayout,
+    QWidget)
 
 class Ui_COORD(object):
     def setupUi(self, COORD):
@@ -95,6 +94,7 @@ class Ui_COORD(object):
 
         self.GCS_module_1.addWidget(self.GCS_unit_1)
 
+
         self.verticalLayout.addLayout(self.GCS_module_1)
 
         self.choose_origin_PCS = QRadioButton(self.choose_origin)
@@ -153,6 +153,7 @@ class Ui_COORD(object):
 
         self.GCS_module_2.addWidget(self.GCS_unit_2)
 
+
         self.verticalLayout_2.addLayout(self.GCS_module_2)
 
         self.choose_target_PCS = QRadioButton(self.choose_target)
@@ -186,6 +187,7 @@ class Ui_COORD(object):
 
         self.horizontalLayout_4.addWidget(self.lineEdit)
 
+
         self.verticalLayout_5.addLayout(self.horizontalLayout_4)
 
         self.horizontalLayout_7 = QHBoxLayout()
@@ -200,6 +202,7 @@ class Ui_COORD(object):
 
         self.horizontalLayout_7.addWidget(self.lineEdit_4)
 
+
         self.verticalLayout_5.addLayout(self.horizontalLayout_7)
 
         self.horizontalLayout_8 = QHBoxLayout()
@@ -213,6 +216,7 @@ class Ui_COORD(object):
         self.lineEdit_5.setObjectName(u"lineEdit_5")
 
         self.horizontalLayout_8.addWidget(self.lineEdit_5)
+
 
         self.verticalLayout_5.addLayout(self.horizontalLayout_8)
 
@@ -237,6 +241,7 @@ class Ui_COORD(object):
 
         self.horizontalLayout_9.addWidget(self.lineEdit_6)
 
+
         self.verticalLayout_6.addLayout(self.horizontalLayout_9)
 
         self.horizontalLayout_10 = QHBoxLayout()
@@ -251,6 +256,7 @@ class Ui_COORD(object):
 
         self.horizontalLayout_10.addWidget(self.lineEdit_7)
 
+
         self.verticalLayout_6.addLayout(self.horizontalLayout_10)
 
         self.horizontalLayout_11 = QHBoxLayout()
@@ -264,6 +270,7 @@ class Ui_COORD(object):
         self.lineEdit_8.setObjectName(u"lineEdit_8")
 
         self.horizontalLayout_11.addWidget(self.lineEdit_8)
+
 
         self.verticalLayout_6.addLayout(self.horizontalLayout_11)
 
@@ -288,6 +295,7 @@ class Ui_COORD(object):
 
         self.horizontalLayout_12.addWidget(self.lineEdit_9)
 
+
         self.verticalLayout_7.addLayout(self.horizontalLayout_12)
 
         self.horizontalLayout_13 = QHBoxLayout()
@@ -302,6 +310,7 @@ class Ui_COORD(object):
 
         self.horizontalLayout_13.addWidget(self.lineEdit_10)
 
+
         self.verticalLayout_7.addLayout(self.horizontalLayout_13)
 
         self.horizontalLayout_14 = QHBoxLayout()
@@ -315,6 +324,7 @@ class Ui_COORD(object):
         self.lineEdit_11.setObjectName(u"lineEdit_11")
 
         self.horizontalLayout_14.addWidget(self.lineEdit_11)
+
 
         self.verticalLayout_7.addLayout(self.horizontalLayout_14)
 
@@ -345,6 +355,7 @@ class Ui_COORD(object):
 
         self.horizontalLayout_15.addWidget(self.lineEdit_12)
 
+
         self.verticalLayout_8.addLayout(self.horizontalLayout_15)
 
         self.horizontalLayout_16 = QHBoxLayout()
@@ -359,6 +370,7 @@ class Ui_COORD(object):
 
         self.horizontalLayout_16.addWidget(self.lineEdit_13)
 
+
         self.verticalLayout_8.addLayout(self.horizontalLayout_16)
 
         self.horizontalLayout_17 = QHBoxLayout()
@@ -372,6 +384,7 @@ class Ui_COORD(object):
         self.lineEdit_14.setObjectName(u"lineEdit_14")
 
         self.horizontalLayout_17.addWidget(self.lineEdit_14)
+
 
         self.verticalLayout_8.addLayout(self.horizontalLayout_17)
 
@@ -396,6 +409,7 @@ class Ui_COORD(object):
 
         self.horizontalLayout_18.addWidget(self.lineEdit_15)
 
+
         self.verticalLayout_9.addLayout(self.horizontalLayout_18)
 
         self.horizontalLayout_19 = QHBoxLayout()
@@ -410,6 +424,7 @@ class Ui_COORD(object):
 
         self.horizontalLayout_19.addWidget(self.lineEdit_16)
 
+
         self.verticalLayout_9.addLayout(self.horizontalLayout_19)
 
         self.horizontalLayout_20 = QHBoxLayout()
@@ -423,6 +438,7 @@ class Ui_COORD(object):
         self.lineEdit_17.setObjectName(u"lineEdit_17")
 
         self.horizontalLayout_20.addWidget(self.lineEdit_17)
+
 
         self.verticalLayout_9.addLayout(self.horizontalLayout_20)
 
@@ -447,6 +463,7 @@ class Ui_COORD(object):
 
         self.horizontalLayout_21.addWidget(self.lineEdit_18)
 
+
         self.verticalLayout_10.addLayout(self.horizontalLayout_21)
 
         self.horizontalLayout_22 = QHBoxLayout()
@@ -461,6 +478,7 @@ class Ui_COORD(object):
 
         self.horizontalLayout_22.addWidget(self.lineEdit_19)
 
+
         self.verticalLayout_10.addLayout(self.horizontalLayout_22)
 
         self.horizontalLayout_23 = QHBoxLayout()
@@ -474,6 +492,7 @@ class Ui_COORD(object):
         self.lineEdit_20.setObjectName(u"lineEdit_20")
 
         self.horizontalLayout_23.addWidget(self.lineEdit_20)
+
 
         self.verticalLayout_10.addLayout(self.horizontalLayout_23)
 
@@ -496,6 +515,7 @@ class Ui_COORD(object):
         self.comboBox_3.addItem("")
         self.comboBox_3.addItem("")
         self.comboBox_3.addItem("")
+        self.comboBox_3.addItem("")
         self.comboBox_3.setObjectName(u"comboBox_3")
 
         self.ellipsoid.addWidget(self.comboBox_3)
@@ -510,6 +530,7 @@ class Ui_COORD(object):
         self.ellipsoid.addWidget(self.label_2)
 
         self.comboBox_4 = QComboBox(self.layoutWidget1)
+        self.comboBox_4.addItem("")
         self.comboBox_4.addItem("")
         self.comboBox_4.addItem("")
         self.comboBox_4.addItem("")
@@ -558,8 +579,8 @@ class Ui_COORD(object):
         self.stackedWidget_1.setCurrentIndex(0)
         self.stackedWidget_2.setCurrentIndex(0)
 
-        QMetaObject.connectSlotsByName(COORD)
 
+        QMetaObject.connectSlotsByName(COORD)
     # setupUi
 
     def retranslateUi(self, COORD):
@@ -581,10 +602,8 @@ class Ui_COORD(object):
         self.tape_change.setText(QCoreApplication.translate("COORD", u"\u6362\u5e26\u8ba1\u7b97(P)...", None))
         self.concern.setText(QCoreApplication.translate("COORD", u"\u5173\u4e8e\u672c\u8f6f\u4ef6(A)", None))
         self.help.setText(QCoreApplication.translate("COORD", u"\u8054\u673a\u5e2e\u52a9(H)", None))
-        self.choose_origin.setTitle(
-            QCoreApplication.translate("COORD", u"\u9009\u62e9\u6e90\u5750\u6807\u7c7b\u578b", None))
-        self.choose_origin_ECEF.setText(
-            QCoreApplication.translate("COORD", u"\u7a7a\u95f4\u76f4\u89d2\u5750\u6807", None))
+        self.choose_origin.setTitle(QCoreApplication.translate("COORD", u"\u9009\u62e9\u6e90\u5750\u6807\u7c7b\u578b", None))
+        self.choose_origin_ECEF.setText(QCoreApplication.translate("COORD", u"\u7a7a\u95f4\u76f4\u89d2\u5750\u6807", None))
         self.GCS_1.setText(QCoreApplication.translate("COORD", u"\u5927\u5730\u5750\u6807", None))
         self.GCS_unit_1.setItemText(0, QCoreApplication.translate("COORD", u"\u5ea6:\u5206:\u79d2", None))
         self.GCS_unit_1.setItemText(1, QCoreApplication.translate("COORD", u"\u5ea6:\u5206", None))
@@ -593,18 +612,15 @@ class Ui_COORD(object):
         self.GCS_unit_1.setItemText(4, QCoreApplication.translate("COORD", u"\u6beb\u79d2", None))
         self.GCS_unit_1.setItemText(5, QCoreApplication.translate("COORD", u"\u5ea6.\u5206\u79d2", None))
         self.GCS_unit_1.setItemText(6, QCoreApplication.translate("COORD", u"\u5ea6.\u5206", None))
-        self.GCS_unit_1.setItemText(7,
-                                    QCoreApplication.translate("COORD", u"\u5ea6\u00b0\u5206\u2032\u79d2\u2033", None))
+        self.GCS_unit_1.setItemText(7, QCoreApplication.translate("COORD", u"\u5ea6\u00b0\u5206\u2032\u79d2\u2033", None))
 
         self.choose_origin_PCS.setText(QCoreApplication.translate("COORD", u"\u5e73\u9762\u5750\u6807", None))
         self.coordinate_conversion.setTitle(QCoreApplication.translate("COORD", u"\u5750\u6807\u8f6c\u6362", None))
         self.sevenTrans.setText(QCoreApplication.translate("COORD", u"\u4e03\u53c2\u6570\u8f6c\u6362", None))
         self.planeTrans.setText(QCoreApplication.translate("COORD", u"\u5e73\u9762\u8f6c\u6362", None))
         self.heightFit.setText(QCoreApplication.translate("COORD", u"\u9ad8\u7a0b\u62df\u5408", None))
-        self.choose_target.setTitle(
-            QCoreApplication.translate("COORD", u"\u9009\u62e9\u76ee\u6807\u5750\u6807\u7c7b\u578b", None))
-        self.choose_target_ECEF.setText(
-            QCoreApplication.translate("COORD", u"\u7a7a\u95f4\u76f4\u89d2\u5750\u6807", None))
+        self.choose_target.setTitle(QCoreApplication.translate("COORD", u"\u9009\u62e9\u76ee\u6807\u5750\u6807\u7c7b\u578b", None))
+        self.choose_target_ECEF.setText(QCoreApplication.translate("COORD", u"\u7a7a\u95f4\u76f4\u89d2\u5750\u6807", None))
         self.GCS_2.setText(QCoreApplication.translate("COORD", u"\u5927\u5730\u5750\u6807", None))
         self.GCS_unit_2.setItemText(0, QCoreApplication.translate("COORD", u"\u5ea6:\u5206:\u79d2", None))
         self.GCS_unit_2.setItemText(1, QCoreApplication.translate("COORD", u"\u5ea6:\u5206", None))
@@ -613,8 +629,7 @@ class Ui_COORD(object):
         self.GCS_unit_2.setItemText(4, QCoreApplication.translate("COORD", u"\u6beb\u79d2", None))
         self.GCS_unit_2.setItemText(5, QCoreApplication.translate("COORD", u"\u5ea6.\u5206\u79d2", None))
         self.GCS_unit_2.setItemText(6, QCoreApplication.translate("COORD", u"\u5ea6.\u5206", None))
-        self.GCS_unit_2.setItemText(7,
-                                    QCoreApplication.translate("COORD", u"\u5ea6\u00b0\u5206\u2032\u79d2\u2033", None))
+        self.GCS_unit_2.setItemText(7, QCoreApplication.translate("COORD", u"\u5ea6\u00b0\u5206\u2032\u79d2\u2033", None))
 
         self.choose_target_PCS.setText(QCoreApplication.translate("COORD", u"\u5e73\u9762\u5750\u6807", None))
         self.input_origin.setTitle(QCoreApplication.translate("COORD", u"\u8f93\u5165\u6e90\u5750\u6807", None))
@@ -642,15 +657,18 @@ class Ui_COORD(object):
         self.pushButton.setText(QCoreApplication.translate("COORD", u"\u8f6c\u6362\u5750\u6807", None))
         self.label.setText(QCoreApplication.translate("COORD", u"\u692d\u7403", None))
         self.comboBox_3.setItemText(0, QCoreApplication.translate("COORD", u"WGS84", None))
-        self.comboBox_3.setItemText(1, QCoreApplication.translate("COORD", u"\u5317\u4eac54", None))
-        self.comboBox_3.setItemText(2, QCoreApplication.translate("COORD", u"\u56fd\u5bb680", None))
+        self.comboBox_3.setItemText(1, QCoreApplication.translate("COORD", u"CGCS2000", None))
+        self.comboBox_3.setItemText(2, QCoreApplication.translate("COORD", u"\u5317\u4eac54", None))
+        self.comboBox_3.setItemText(3, QCoreApplication.translate("COORD", u"\u56fd\u5bb680", None))
 
         self.label_2.setText(QCoreApplication.translate("COORD", u"\u692d\u7403", None))
         self.comboBox_4.setItemText(0, QCoreApplication.translate("COORD", u"WGS84", None))
-        self.comboBox_4.setItemText(1, QCoreApplication.translate("COORD", u"\u5317\u4eac54", None))
-        self.comboBox_4.setItemText(2, QCoreApplication.translate("COORD", u"\u56fd\u5bb680", None))
+        self.comboBox_4.setItemText(1, QCoreApplication.translate("COORD", u"CGCS2000", None))
+        self.comboBox_4.setItemText(2, QCoreApplication.translate("COORD", u"\u5317\u4eac54", None))
+        self.comboBox_4.setItemText(3, QCoreApplication.translate("COORD", u"\u56fd\u5bb680", None))
 
         self.menu.setTitle(QCoreApplication.translate("COORD", u"\u6587\u4ef6(F)", None))
         self.menu_2.setTitle(QCoreApplication.translate("COORD", u"\u8bbe\u7f6e(P)", None))
         self.menu_3.setTitle(QCoreApplication.translate("COORD", u"\u5e2e\u52a9(A)", None))
     # retranslateUi
+

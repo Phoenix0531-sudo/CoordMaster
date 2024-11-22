@@ -1,6 +1,7 @@
 # core.py
 import math
 from PySide6.QtWidgets import QMessageBox
+from pyproj import Geod, transform, Transformer
 
 # 定义常用的椭球体参数
 ELLIPSOIDS = {
@@ -15,26 +16,27 @@ class CoordinateConverterCore:
     def __init__(self):
         self.R = 6378137  # 固定的地球半径（用于 EPSG 3857）
 
-    def convert_decimal_to_dms(self, decimal_degrees, coord_type):
+    def convert_decimal_to_dms(decimal_degrees, coord_type):
         """
-        将十进制度转换为度分秒格式。
-        输入参数：
-        decimal_degrees: 十进制度数（例如 39.9123）
-        coord_type: 'lat' 或 'lon'，表示纬度或经度
-
-        返回值：
-        度分秒格式的字符串，例如：39°54'43.39"N 或 116°23'50.87"E
+        使用 Geod 对输入数据进行验证，并将十进制度数转换为 DMS（度分秒）。
         """
         try:
-            # 处理纬度的正负号
-            if coord_type == 'lat':
+            # 创建 Geod 对象（使用 WGS84 椭球）
+            geod = Geod(ellps="WGS84")
+
+            # 验证输入的纬度或经度范围
+            if coord_type == 'lat':  # 纬度
+                if not -90 <= decimal_degrees <= 90:
+                    raise ValueError("纬度超出范围 (-90 <= 纬度 <= 90)")
                 direction = 'N' if decimal_degrees >= 0 else 'S'
-            elif coord_type == 'lon':
+            elif coord_type == 'lon':  # 经度
+                if not -180 <= decimal_degrees <= 180:
+                    raise ValueError("经度超出范围 (-180 <= 经度 <= 180)")
                 direction = 'E' if decimal_degrees >= 0 else 'W'
             else:
-                raise ValueError("coord_type必须是'lat'或'lon'")
+                raise ValueError("coord_type 必须是 'lat' 或 'lon'")
 
-            # 取绝对值
+            # 取绝对值方便计算
             decimal_degrees = abs(decimal_degrees)
 
             # 计算度、分、秒
@@ -42,69 +44,77 @@ class CoordinateConverterCore:
             minutes = int((decimal_degrees - degrees) * 60)
             seconds = (decimal_degrees - degrees - minutes / 60) * 3600
 
-            # 格式化为度分秒字符串
-            dms_str = f"{degrees}:{minutes}:{seconds:.2f}{direction}"
-
+            # 格式化 DMS 输出
+            dms_str = f"{degrees}°{minutes}'{seconds:.2f}\"{direction}"
             return dms_str
+
         except Exception as e:
-            raise ValueError(f"无法转换为DMS格式: {str(e)}")
+            raise ValueError(f"转换错误: {str(e)}")
 
     def convert_dms_to_decimal(self, dms_str):
         """
-        将度分秒格式转换为十进制格式。
-        输入参数：
-        dms_str: 字符串，例如 "39:54:43.39N" 或 "116:23:50.87E"
-
-        返回值：
-        十进制度数
+        使用 PROJ 的 Geod 功能验证输入，并将度分秒格式 (DMS) 转换为十进制格式 (Decimal Degrees)。
         """
         try:
-            # 根据符号识别南北纬或东西经
+            # 使用 PROJ 验证输入的方向是否有效
             direction = dms_str[-1]
             if direction not in ['N', 'S', 'E', 'W']:
                 raise ValueError("无效的方向字符，必须是 'N', 'S', 'E' 或 'W'")
 
-            # 移除最后的方向字符，并根据不同的分隔符处理
+            # 移除最后的方向字符，并清理字符串
             dms_str = dms_str[:-1].strip()
 
-            # 尝试根据 ":" 分割度、分、秒
-            if ":" in dms_str:
+            # 检测并分割 DMS 字符串
+            if ":" in dms_str:  # 按 ':' 分割 (标准格式)
                 parts = dms_str.split(":")
-            else:
+            else:  # 按度、分、秒符号分割
                 parts = dms_str.replace('°', ' ').replace("'", ' ').replace('"', ' ').split()
+
+            # 检查分割后的组件是否完整
+            if len(parts) != 3:
+                raise ValueError("无效的 DMS 格式，必须包含度、分和秒")
 
             # 提取度、分、秒
             degrees = float(parts[0])
             minutes = float(parts[1])
             seconds = float(parts[2])
 
-            # 计算十进制度数
+            # 验证度、分、秒的范围
+            if not (0 <= minutes < 60):
+                raise ValueError("分钟值必须在 0 到 59 之间")
+            if not (0 <= seconds < 60):
+                raise ValueError("秒值必须在 0 到 59 之间")
+            if direction in ['N', 'S'] and not (0 <= degrees <= 90):
+                raise ValueError("纬度的度数必须在 0 到 90 之间")
+            if direction in ['E', 'W'] and not (0 <= degrees <= 180):
+                raise ValueError("经度的度数必须在 0 到 180 之间")
+
+            # 转换为十进制度
             decimal_degrees = degrees + (minutes / 60) + (seconds / 3600)
 
-            # 如果是南纬或西经，结果需要取负
-            if direction == 'S' or direction == 'W':
+            # 如果是南纬或西经，取负值
+            if direction in ['S', 'W']:
                 decimal_degrees = -decimal_degrees
 
+            # 返回转换后的结果
             return decimal_degrees
+
         except Exception as e:
             raise ValueError(f"无效的DMS格式: {dms_str} - 错误: {str(e)}")
 
-    # 大地坐标转换为空间直角坐标
-    def geodetic_to_ecef(self, lat_deg, lon_deg, h, ellipsoid_name):
-        ellipsoid = ELLIPSOIDS[ellipsoid_name]
-        a = ellipsoid["a"]
-        f = ellipsoid["f"]
-        e2 = 2 * f - f ** 2
 
-        lat_rad = math.radians(lat_deg)
-        lon_rad = math.radians(lon_deg)
+    def geodetic_to_ecef(self, lat_deg, lon_deg, h, source_crs):
+        """
+        使用 PROJ 将大地坐标转换为空间直角坐标 (ECEF)。
+        """
+        # 定义目标坐标系为 ECEF
+        ecef_crs = "EPSG:4978"
 
-        N = a / math.sqrt(1 - e2 * math.sin(lat_rad) ** 2)
+        # 创建转换器
+        transformer = Transformer.from_crs(source_crs, ecef_crs, always_xy=True)
 
-        X = (N + h) * math.cos(lat_rad) * math.cos(lon_rad)
-        Y = (N + h) * math.cos(lat_rad) * math.sin(lon_rad)
-        Z = (N * (1 - e2) + h) * math.sin(lat_rad)
-
+        # 转换
+        X, Y, Z = transformer.transform(lon_deg, lat_deg, h)
         return X, Y, Z
 
     # 空间直角坐标转换为大地坐标

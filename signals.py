@@ -1,77 +1,295 @@
 # signal.py
-from PySide6.QtWidgets import QMessageBox, QDialog, QVBoxLayout, QLabel, QComboBox, QPushButton, QLineEdit
+import os
+
+from PySide6.QtGui import Qt
+from PySide6.QtWidgets import QMessageBox, QDialog, QVBoxLayout, QLabel, QComboBox, QPushButton, QLineEdit, QSizePolicy, \
+    QSpacerItem, QWidget, QHBoxLayout, QStackedWidget, QButtonGroup, QSplitter
 from pyproj import Transformer
 from core import CoordinateConverterCore
 
-# 投影类型和对应的参数
-PROJECTIONS = {
-    "Gauss-Krüger Projection 三度带": {"zone_width": 3, "method": "geodetic_to_gauss_kruger"},
-    "Gauss-Krüger Projection 六度带": {"zone_width": 6, "method": "geodetic_to_gauss_kruger"},
-    "UTM": {"zone_width": 6, "method": "geodetic_to_utm"},
-    "EPSG 3857": {"method": "geodetic_to_epsg3857"}
-}
+import json
 
 
 class ProjectionDialog(QDialog):
-    def __init__(self, current_projection="Gauss-Krüger Projection 三度带", custom_zone_width="", parent=None):
-        super(ProjectionDialog, self).__init__(parent)
+    def __init__(self, parent=None):
+        if isinstance(parent, QWidget):
+            super().__init__(parent)
+        else:
+            super().__init__(None)
+
         self.setWindowTitle("选择地图投影")
-        layout = QVBoxLayout()
+        self.setGeometry(100, 100, 600, 400)
 
-        self.label = QLabel("选择投影类型:")
-        layout.addWidget(self.label)
+        # 创建布局
+        layout = QHBoxLayout()
 
-        self.combo_box = QComboBox()
-        self.combo_box.addItems([
-            "Gauss-Krüger Projection 三度带",
-            "Gauss-Krüger Projection 六度带",
-            "UTM",
-            "EPSG 3857",
-            "自定义"
-        ])
-        index = self.combo_box.findText(current_projection)
-        if index >= 0:
-            self.combo_box.setCurrentIndex(index)
-        layout.addWidget(self.combo_box)
+        # 创建水平分割器
+        splitter = QSplitter(Qt.Horizontal)
 
-        self.custom_zone_label = QLabel("自定义投影带宽 (度):")
-        layout.addWidget(self.custom_zone_label)
-        self.custom_zone_width = QLineEdit()
-        self.custom_zone_width.setText(custom_zone_width)
-        layout.addWidget(self.custom_zone_width)
-        self.custom_zone_width.setEnabled(current_projection == "自定义")
+        # 按钮布局
+        button_layout = QVBoxLayout()
+        self.button_group = QButtonGroup(self)
+        projection_types = ["Gauss-Krüger Projection 3", "Gauss-Krüger Projection 6", "UTM", "EPSG 3857"]
+        for projection in projection_types:
+            button = QPushButton(projection)
+            self.button_group.addButton(button)
+            button_layout.addWidget(button)
+            button.clicked.connect(self.on_projection_button_click)
 
-        self.combo_box.currentIndexChanged.connect(self.on_projection_change)
+        # 创建堆叠布局
+        self.stacked_widget = QStackedWidget(self)
+        self.projection_pages = {}
 
-        self.button = QPushButton("确认")
-        layout.addWidget(self.button)
+        for projection in projection_types:
+            page = QWidget()
+            page_layout = QVBoxLayout()
+
+            # 输入字段和标签
+            zone_label = QLabel("带号:")
+            zone_input = QLineEdit(page)
+            central_meridian_label = QLabel("中央经线 (度):")
+            central_meridian_input = QLineEdit(page)
+            central_meridian_input.setReadOnly(True)
+
+            page_layout.addWidget(zone_label)
+            page_layout.addWidget(zone_input)
+            page_layout.addWidget(central_meridian_label)
+            page_layout.addWidget(central_meridian_input)
+
+            hemisphere_combo = None
+            if projection == "UTM":
+                hemisphere_label = QLabel("半球:")
+                hemisphere_combo = QComboBox(page)
+                hemisphere_combo.addItems(["northern", "southern"])
+                page_layout.addWidget(hemisphere_label)
+                page_layout.addWidget(hemisphere_combo)
+
+            calc_button = QPushButton("计算中央经线", page)
+            page_layout.addWidget(calc_button)
+            calc_button.clicked.connect(self.calculate_central_meridian)
+
+            save_button = QPushButton("保存设置", page)
+            page_layout.addWidget(save_button)
+            save_button.clicked.connect(self.save_settings)
+
+            page.setLayout(page_layout)
+            self.projection_pages[projection] = {
+                "page": page,
+                "zone_input": zone_input,
+                "central_meridian_input": central_meridian_input,
+                "hemisphere_combo": hemisphere_combo,
+                "calc_button": calc_button,
+            }
+            self.stacked_widget.addWidget(page)
+
+        # 创建按钮容器
+        button_widget = QWidget()
+        button_widget.setLayout(button_layout)
+
+        # 将按钮布局和堆叠布局添加到分割器中
+        splitter.addWidget(button_widget)
+        splitter.addWidget(self.stacked_widget)
+
+        # 主布局
+        layout.addWidget(splitter)
 
         self.setLayout(layout)
 
-        self.button.clicked.connect(self.accept)
+        # 加载外部设置数据
+        self.projection_data = {}
+        self.load_external_data()
 
-    def on_projection_change(self):
-        selected_projection = self.combo_box.currentText()
-        self.custom_zone_width.setEnabled(selected_projection == "自定义")
+        # 初始化当前投影类型
+        self.current_projection = "Gauss-Krüger Projection 3"  # 默认设置
 
-    def get_projection(self):
-        selected_projection = self.combo_box.currentText()
-        if selected_projection == "Gauss-Krüger Projection 三度带":
-            return selected_projection, "3"
-        elif selected_projection == "Gauss-Krüger Projection 六度带":
-            return selected_projection, "6"
-        elif selected_projection == "自定义":
-            return selected_projection, self.custom_zone_width.text()
-        else:
-            return selected_projection, ""
+        # 加载并显示设置
+        self.load_settings()
 
+    def init_ui(self):
+        # 初始化不同的投影类型页面
+        self.projection_pages = {
+            "Gauss-Krüger Projection 3": {
+                "zone_input": self.zone_input_GK3,
+                "central_meridian_input": self.central_meridian_input_GK3,
+                "hemisphere_combo": None  # 不需要hemisphere_combo
+            },
+            "Gauss-Krüger Projection 6": {
+                "zone_input": self.zone_input_GK6,
+                "central_meridian_input": self.central_meridian_input_GK6,
+                "hemisphere_combo": None  # 不需要hemisphere_combo
+            },
+            "UTM": {
+                "zone_input": self.zone_input_UTM,
+                "central_meridian_input": self.central_meridian_input_UTM,
+                "hemisphere_combo": self.hemisphere_combo_UTM  # 需要确保hemisphere_combo初始化
+            },
+            "EPSG 3857": {
+                "zone_input": None,
+                "central_meridian_input": None,
+                "hemisphere_combo": None
+            }
+        }
+
+    def load_external_data(self):
+        """从外部文件加载投影数据"""
+        try:
+            with open("projection_data.json", "r") as file:
+                self.projection_data = json.load(file)
+        except FileNotFoundError:
+            print("投影数据文件未找到，使用默认设置")
+            self.projection_data = {
+                "Gauss-Krüger Projection 3": {"zone": "", "central_meridian": ""},
+                "Gauss-Krüger Projection 6": {"zone": "", "central_meridian": ""},
+                "UTM": {"zone": "", "central_meridian": "", "hemisphere": ""},
+            }
+
+    def calculate_central_meridian(self):
+        """根据带号计算中央经线"""
+        zone_input = self.projection_pages[self.current_projection]["zone_input"]
+        zone = zone_input.text()
+
+        if not zone.isdigit():
+            return
+
+        zone = int(zone)
+        central_meridian = None
+
+        if self.current_projection == "Gauss-Krüger Projection 3":
+            central_meridian = (zone - 1) * 3 + 1.5
+        elif self.current_projection == "Gauss-Krüger Projection 6":
+            central_meridian = (zone - 1) * 6 + 3
+        elif self.current_projection == "UTM":
+            central_meridian = (zone - 1) * 6 - 3
+
+        # 更新中央经线输入框
+        central_meridian_input = self.projection_pages[self.current_projection]["central_meridian_input"]
+        central_meridian_input.setText(str(central_meridian))
+
+    def on_projection_button_click(self):
+        """当点击某个投影类型按钮时"""
+        button = self.sender()
+        selected_projection = button.text()
+        self.current_projection = selected_projection
+
+        # 切换到相应的页面
+        self.stacked_widget.setCurrentIndex(
+            ["Gauss-Krüger Projection 3", "Gauss-Krüger Projection 6", "UTM", "EPSG 3857"].index(selected_projection))
+
+        self.load_settings()  # 确保切换投影后，设置正确加载并显示
+
+        current_page = self.projection_pages[selected_projection]
+        zone_input = current_page["zone_input"]
+        central_meridian_input = current_page["central_meridian_input"]
+        hemisphere_combo = current_page.get("hemisphere_combo")  # 使用 .get() 方法避免出现 None 错误
+
+        # 如果是 EPSG 3857，则显示提示信息而非处理参数
+        if selected_projection == "EPSG 3857":
+            zone_input.setEnabled(False)
+            central_meridian_input.setEnabled(False)
+            if hemisphere_combo:
+                hemisphere_combo.setEnabled(False)
+
+            # 弹出消息框显示提示信息
+            QMessageBox.information(self, "提示", "该投影类型无需额外参数")
+            return  # 结束函数，避免继续执行以下代码
+
+        # 获取投影数据（包括默认值）
+        projection_data = self.projection_data[selected_projection]
+
+        # 加载当前页面的数据
+        if selected_projection == "UTM":
+            zone_input.setEnabled(True)
+            if hemisphere_combo:  # 添加条件检查，确保控件存在
+                hemisphere_combo.setEnabled(True)
+            central_meridian_input.setEnabled(True)
+
+            # 填充数据
+            zone_input.setText(projection_data["zone"] if projection_data["zone"] else "33")  # 默认 zone 为 33
+            if hemisphere_combo:
+                hemisphere_combo.setCurrentText(projection_data["hemisphere"] if projection_data[
+                    "hemisphere"] else "northern")  # 默认 hemisphere 为 northern
+            central_meridian_input.setText(
+                projection_data["central_meridian"] if projection_data["central_meridian"] else "15")  # 默认中央经线为 15
+        elif selected_projection in ["Gauss-Krüger Projection 3", "Gauss-Krüger Projection 6"]:
+            zone_input.setEnabled(True)
+            central_meridian_input.setEnabled(True)
+            if hemisphere_combo:
+                hemisphere_combo.setEnabled(False)  # 禁用半球选择框
+
+            # 填充数据
+            zone_input.setText(projection_data["zone"] if projection_data["zone"] else "3")  # 默认 zone 为 3
+            central_meridian_input.setText(
+                projection_data["central_meridian"] if projection_data["central_meridian"] else "15")  # 默认中央经线为 15
+
+    def save_settings(self):
+        """保存当前设置"""
+        try:
+            file_path = "projection_settings.json"
+            settings_to_save = {}
+
+            for projection_type in self.projection_pages:
+                zone_input = self.projection_pages[projection_type].get("zone_input")
+                central_meridian_input = self.projection_pages[projection_type].get("central_meridian_input")
+                hemisphere_combo = self.projection_pages[projection_type].get("hemisphere_combo")
+
+                settings_to_save[projection_type] = {
+                    "zone": zone_input.text() if zone_input else "",
+                    "central_meridian": central_meridian_input.text() if central_meridian_input else "",
+                    "hemisphere": hemisphere_combo.currentText() if hemisphere_combo else ""
+                }
+
+            with open(file_path, "w", encoding="utf-8") as file:
+                json.dump(settings_to_save, file, ensure_ascii=False, indent=4)
+
+            print("设置保存成功!")
+        except Exception as e:
+            print(f"保存设置时出错: {e}")
+
+    def load_settings(self):
+        """加载设置"""
+        try:
+            file_path = "projection_settings.json"
+            print(f"加载投影设置文件: {file_path}")
+
+            if not os.path.exists(file_path):
+                print("文件不存在，使用默认设置")
+                self.projection_data = {
+                    "Gauss-Krüger Projection 3": {"zone": "", "central_meridian": ""},
+                    "Gauss-Krüger Projection 6": {"zone": "", "central_meridian": ""},
+                    "UTM": {"zone": "", "central_meridian": "", "hemisphere": ""},
+                }
+                return
+
+            with open(file_path, "r", encoding="utf-8") as file:
+                saved_settings = json.load(file)
+
+            # 加载每个投影类型的设置
+            for projection_type in self.projection_pages:
+                settings = saved_settings.get(projection_type, {})
+                zone_input = self.projection_pages[projection_type].get("zone_input")
+                central_meridian_input = self.projection_pages[projection_type].get("central_meridian_input")
+                hemisphere_combo = self.projection_pages[projection_type].get("hemisphere_combo")
+
+                if zone_input:
+                    zone_input.setText(settings.get("zone", ""))
+                if central_meridian_input:
+                    central_meridian_input.setText(settings.get("central_meridian", ""))
+                if hemisphere_combo:
+                    hemisphere_combo.setCurrentText(settings.get("hemisphere", "northern"))
+
+            print("设置加载成功!")
+        except Exception as e:
+            print(f"加载设置时出错: {e}")
+
+    def closeEvent(self, event):
+        """关闭窗口时保存设置"""
+        self.save_settings()
+        event.accept()
 
 class SignalHandler:
     def __init__(self, ui):
         self.ui = ui
         self.converter = CoordinateConverterCore()
-        self.selected_projection = "Gauss-Krüger Projection 三度带"
-        self.custom_zone_width = ""  # 初始化自定义投影带宽
 
         # 连接信号到槽函数
         self.ui.choose_origin_ECEF.clicked.connect(self.on_choose_origin_ECEF_clicked)
@@ -87,14 +305,19 @@ class SignalHandler:
         self.ui.pushButton.clicked.connect(self.perform_conversion)
 
     def show_projection_dialog(self):
-        dialog = ProjectionDialog(self.selected_projection, self.custom_zone_width)
+        dialog = ProjectionDialog(self)
         if dialog.exec_() == QDialog.Accepted:
-            self.selected_projection, self.custom_zone_width = dialog.get_projection()
-            if not self.custom_zone_width:  # 如果自定义带宽为空，设置为默认值
-                self.custom_zone_width = "3"
-        print(f"当前选择的投影: {self.selected_projection}")
-        if self.selected_projection == "自定义":
-            print(f"自定义投影带宽: {self.custom_zone_width} 度")
+            # 获取当前选择的投影类型的参数
+            self.selected_projection = dialog.get_projection()["projection"]
+            # 获取所有投影的参数
+            all_projection_params = dialog.get_projection()
+
+            # 在此处处理或显示所有投影的参数
+            print(f"当前选择的投影: {self.selected_projection}")
+
+            for projection, params in all_projection_params.items():
+                print(f"投影类型: {projection}")
+                print(f"  带号: {params['zone']}, 半球: {params['hemisphere']}, 中央经线: {params['central_meridian']}")
 
     def on_choose_origin_ECEF_clicked(self):
         self.ui.stackedWidget_1.setCurrentIndex(0)  # 切换到“空间直角坐标”页面
@@ -114,10 +337,62 @@ class SignalHandler:
     def on_choose_target_PCS_clicked(self):
         self.ui.stackedWidget_2.setCurrentIndex(2)  # 切换到“平面坐标”页面
 
-    def get_crs_definition(self, ellipsoid, projection=None, additional_params=None):
+    def get_projection_params(self, projection_type, all_projection_params):
         """
-        根据用户选择的椭球和投影动态生成 PROJ CRS 定义。
+        根据选择的投影类型，从提供的所有投影信息字典中获取相关参数。
+        :param projection_type: 选择的投影类型。
+        :param all_projection_params: 包含所有投影类型及其相关参数的字典。
+        :return: 字典，包含投影所需的参数。
         """
+        # 检查投影类型是否在给定的字典中
+        if projection_type not in all_projection_params:
+            raise ValueError(f"未知的投影类型: {projection_type}")
+
+        # 获取选定投影的参数
+        projection_params = all_projection_params[projection_type]
+
+        # 根据投影类型提取所需参数
+        params = {}
+
+        if projection_type == "Gauss-Krüger-3" or projection_type == "Gauss-Krüger-6":
+            # 高斯-克吕格投影 (3度带或6度带) 提取中央经线
+            # 如果没有提供 central_meridian，抛出错误，表示该参数是必需的
+            if "central_meridian" not in projection_params:
+                raise ValueError(f"投影类型 {projection_type} 缺少 central_meridian 参数")
+            params["central_meridian"] = projection_params["central_meridian"]
+
+        elif projection_type == "UTM":
+            # UTM 投影提取带号和半球
+            if "zone" not in projection_params:
+                raise ValueError(f"投影类型 {projection_type} 缺少 zone 参数")
+            if "hemisphere" not in projection_params:
+                raise ValueError(f"投影类型 {projection_type} 缺少 hemisphere 参数")
+
+            params["zone"] = projection_params["zone"]
+            params["hemisphere"] = projection_params["hemisphere"]
+
+        elif projection_type == "EPSG 3857":
+            # EPSG 3857 投影 (Web Mercator) 不需要额外的参数，可以忽略
+            params["R"] = projection_params.get("R", 6378137)  # 如果存在，使用地球半径
+
+        else:
+            raise ValueError(f"无法识别的投影类型: {projection_type}")
+
+        return params
+
+    def get_crs_definition(self, ellipsoid, projection, params=None):
+        """
+        根据用户选择的椭球和投影类型动态生成 PROJ CRS 定义。
+        :param ellipsoid: 用户选择的椭球名称 (如 "WGS84")。
+        :param projection: 用户选择的投影类型 (如 "Gauss-Krüger-3", "UTM", "EPSG 3857")。
+        :param params: 投影类型所需的额外参数，如 'zone'、'hemisphere' 或 'central_meridian' 等。
+        :return: PROJ 字符串。
+        """
+        # 如果没有提供 params 参数，则初始化为空字典
+        if params is None:
+            params = {}
+
+        # 椭球参数映射
         ellipsoid_to_proj = {
             "WGS84": "+datum=WGS84",
             "CGCS2000": "+datum=CGCS2000",
@@ -128,37 +403,49 @@ class SignalHandler:
         if ellipsoid not in ellipsoid_to_proj:
             raise ValueError(f"未知的椭球名称: {ellipsoid}")
 
+        # 获取椭球参数
         ellipsoid_proj = ellipsoid_to_proj[ellipsoid]
 
-        # 动态生成 CRS 定义
-        if projection is None or projection == "geographic":
-            return f"+proj=longlat {ellipsoid_proj} +no_defs"
-        elif projection == "ecef":
-            return f"+proj=geocent {ellipsoid_proj} +units=m +no_defs"
-        elif projection == "utm":
-            zone = additional_params.get("zone", 50)
-            northern = additional_params.get("northern", True)
-            hemisphere_flag = "+north" if northern else "+south"
+        # 根据投影类型生成 PROJ 定义
+        if projection == "Gauss-Krüger-3":
+            # 高斯-克吕格投影 (3度带)
+            central_meridian = params.get("central_meridian", 105)  # 使用params中的中央经线，若没有则使用默认值
+            return (f"+proj=tmerc +lat_0=0 +lon_0={central_meridian} "
+                    f"+k=1 +x_0=500000 +y_0=0 {ellipsoid_proj} +units=m +no_defs")
+
+        elif projection == "Gauss-Krüger-6":
+            # 高斯-克吕格投影 (6度带)
+            central_meridian = params.get("central_meridian", 108)  # 使用params中的中央经线，若没有则使用默认值
+            return (f"+proj=tmerc +lat_0=0 +lon_0={central_meridian} "
+                    f"+k=1 +x_0=500000 +y_0=0 {ellipsoid_proj} +units=m +no_defs")
+
+        elif projection == "UTM":
+            # UTM 投影
+            zone = params.get("zone", 50)  # 使用params中的带号，若没有则使用默认值
+            hemisphere = params.get("hemisphere", "north")  # 使用params中的半球，默认为北半球
+            hemisphere_flag = "+north" if hemisphere == "north" else "+south"
             return f"+proj=utm +zone={zone} {hemisphere_flag} {ellipsoid_proj} +units=m +no_defs"
-        elif projection == "gauss-kruger":
-            central_meridian = additional_params.get("central_meridian", 105)
-            return (f"+proj=tmerc +lat_0=0 +lon_0={central_meridian} +k=1 {ellipsoid_proj} +x_0=500000 +y_0=0 +units=m "
-                    f"+no_defs")
+
+        elif projection == "EPSG 3857":
+            # EPSG 3857 投影 (Web Mercator)
+            R = params.get("R", 6378137)  # 使用params中的地球半径，默认为6378137
+            return f"+proj=merc +a={R} +b={R} +lat_ts=0.0 +lon_0=0.0 +x_0=0 +y_0=0 +k=1.0 +units=m +no_defs"
+
+        # 如果有其他投影类型，可以继续添加 elif 分支
         else:
-            raise ValueError(f"未知的投影方式: {projection}")
+            raise ValueError(f"未知的投影类型: {projection}")
 
     def perform_conversion(self):
         try:
             # 获取用户选择的椭球和投影
-            ellipsoid_text = self.ui.comboBox_3.currentText()
-            projection_params = {
-                "projection": self.selected_projection,
-                "zone_width": self.custom_zone_width,
-            }
+            source_ellipsoid = self.ui.comboBox_3.currentText()
+            target_ellipsoid = self.ui.comboBox_4.currentText()
+            source_projection = self.ui.comboBox_5.currentText()
+            target_projection = self.ui.comboBox_6.currentText()
 
             # 获取源和目标 CRS 定义
-            source_crs = self.get_crs_definition(ellipsoid_text)
-            target_crs_ecef = self.get_crs_definition(ellipsoid_text, "ecef")
+            source_crs = self.get_crs_definition(source_ellipsoid, source_projection)
+            target_crs = self.get_crs_definition(target_ellipsoid, target_projection)
 
             # 根据输入页面状态执行不同的转换
             if self.ui.stackedWidget_1.currentIndex() == 0:  # 空间直角坐标 -> 大地坐标 / 平面坐标
@@ -167,11 +454,11 @@ class SignalHandler:
                 z = float(self.ui.lineEdit_5.text())
 
                 if self.ui.stackedWidget_2.currentIndex() == 1:  # 转换为大地坐标
-                    lat, lon, h = self.converter.ecef_to_geodetic(x, y, z, source_crs=target_crs_ecef)
+                    lat, lon, h = self.converter.ecef_to_geodetic(x, y, z, source_crs, target_crs)
                     self.display_geodetic(lat, lon, h)
 
                 elif self.ui.stackedWidget_2.currentIndex() == 2:  # 转换为平面坐标
-                    x_proj, y_proj = self.converter.geodetic_to_gauss_kruger(x, y, source_crs, projection_params)
+                    x_proj, y_proj = self.converter.ecef_to_plane(x, y, z, source_crs, target_crs)
                     self.ui.lineEdit_18.setText(f"{x_proj:.4f}")
                     self.ui.lineEdit_19.setText(f"{y_proj:.4f}")
 
@@ -185,11 +472,11 @@ class SignalHandler:
                 lon = self.converter.convert_dms_to_decimal(lon_str)
 
                 if self.ui.stackedWidget_2.currentIndex() == 0:  # 转换为空间直角坐标
-                    x, y, z = self.converter.geodetic_to_ecef(lat, lon, h, source_crs)
+                    x, y, z = self.converter.geodetic_to_ecef(lat, lon, h, source_crs, target_crs)
                     self.display_ecef(x, y, z)
 
                 elif self.ui.stackedWidget_2.currentIndex() == 2:  # 转换为平面坐标
-                    x_proj, y_proj = self.converter.geodetic_to_gauss_kruger(lat, lon, source_crs, projection_params)
+                    x_proj, y_proj = self.converter.geodetic_to_plane(lat, lon, source_crs, target_crs)
                     self.ui.lineEdit_18.setText(f"{x_proj:.4f}")
                     self.ui.lineEdit_19.setText(f"{y_proj:.4f}")
 
@@ -199,11 +486,11 @@ class SignalHandler:
                 h = float(self.ui.lineEdit_11.text())
 
                 if self.ui.stackedWidget_2.currentIndex() == 0:  # 转换为空间直角坐标
-                    x_ecef, y_ecef, z_ecef = self.converter.gauss_kruger_to_geodetic(x, y, source_crs, projection_params)
+                    x_ecef, y_ecef, z_ecef = self.converter.plane_to_ecef(x, y, 0,source_crs, target_crs)
                     self.display_ecef(x_ecef, y_ecef, z_ecef)
 
                 elif self.ui.stackedWidget_2.currentIndex() == 1:  # 转换为大地坐标
-                    lat, lon = self.converter.gauss_kruger_to_geodetic(x, y, source_crs, projection_params)
+                    lat, lon = self.converter.plane_to_geodetic(x, y, source_crs, target_crs)
                     self.display_geodetic(lat, lon, h)
 
         except Exception as e:

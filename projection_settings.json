@@ -1,0 +1,22 @@
+{
+    "Gauss-Krüger Projection 3": {
+        "zone": "3",
+        "central_meridian": "15",
+        "hemisphere": ""
+    },
+    "Gauss-Krüger Projection 6": {
+        "zone": "1",
+        "central_meridian": "3",
+        "hemisphere": ""
+    },
+    "UTM": {
+        "zone": "50",
+        "central_meridian": "291",
+        "hemisphere": "northern"
+    },
+    "EPSG 3857": {
+        "zone": "",
+        "central_meridian": "",
+        "hemisphere": ""
+    }
+}

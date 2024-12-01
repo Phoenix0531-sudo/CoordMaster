@@ -26,7 +26,7 @@ class Ui_COORD(object):
     def setupUi(self, COORD):
         if not COORD.objectName():
             COORD.setObjectName(u"COORD")
-        COORD.resize(481, 305)
+        COORD.resize(481, 313)
         self.new_build = QAction(COORD)
         self.new_build.setObjectName(u"new_build")
         self.open = QAction(COORD)
@@ -163,10 +163,10 @@ class Ui_COORD(object):
 
         self.input_origin = QGroupBox(self.centralwidget)
         self.input_origin.setObjectName(u"input_origin")
-        self.input_origin.setGeometry(QRect(10, 150, 181, 111))
+        self.input_origin.setGeometry(QRect(10, 160, 181, 121))
         self.stackedWidget_1 = QStackedWidget(self.input_origin)
         self.stackedWidget_1.setObjectName(u"stackedWidget_1")
-        self.stackedWidget_1.setGeometry(QRect(9, 19, 171, 91))
+        self.stackedWidget_1.setGeometry(QRect(10, 20, 161, 91))
         self.input_ECEF = QWidget()
         self.input_ECEF.setObjectName(u"input_ECEF")
         self.layoutWidget = QWidget(self.input_ECEF)
@@ -279,10 +279,32 @@ class Ui_COORD(object):
         self.input_PCS.setObjectName(u"input_PCS")
         self.layoutWidget_4 = QWidget(self.input_PCS)
         self.layoutWidget_4.setObjectName(u"layoutWidget_4")
-        self.layoutWidget_4.setGeometry(QRect(0, 0, 155, 83))
+        self.layoutWidget_4.setGeometry(QRect(0, 0, 151, 84))
         self.verticalLayout_7 = QVBoxLayout(self.layoutWidget_4)
         self.verticalLayout_7.setObjectName(u"verticalLayout_7")
         self.verticalLayout_7.setContentsMargins(0, 0, 0, 0)
+        self.horizontalLayout = QHBoxLayout()
+        self.horizontalLayout.setObjectName(u"horizontalLayout")
+        self.label_4 = QLabel(self.layoutWidget_4)
+        self.label_4.setObjectName(u"label_4")
+        self.label_4.setEnabled(True)
+        self.label_4.setMaximumSize(QSize(30, 16777215))
+
+        self.horizontalLayout.addWidget(self.label_4)
+
+        self.comboBox_5 = QComboBox(self.layoutWidget_4)
+        self.comboBox_5.addItem("")
+        self.comboBox_5.addItem("")
+        self.comboBox_5.addItem("")
+        self.comboBox_5.addItem("")
+        self.comboBox_5.setObjectName(u"comboBox_5")
+        self.comboBox_5.setMaximumSize(QSize(120, 16777215))
+
+        self.horizontalLayout.addWidget(self.comboBox_5)
+
+
+        self.verticalLayout_7.addLayout(self.horizontalLayout)
+
         self.horizontalLayout_12 = QHBoxLayout()
         self.horizontalLayout_12.setObjectName(u"horizontalLayout_12")
         self.label_11 = QLabel(self.layoutWidget_4)
@@ -313,28 +335,13 @@ class Ui_COORD(object):
 
         self.verticalLayout_7.addLayout(self.horizontalLayout_13)
 
-        self.horizontalLayout_14 = QHBoxLayout()
-        self.horizontalLayout_14.setObjectName(u"horizontalLayout_14")
-        self.label_13 = QLabel(self.layoutWidget_4)
-        self.label_13.setObjectName(u"label_13")
-
-        self.horizontalLayout_14.addWidget(self.label_13)
-
-        self.lineEdit_11 = QLineEdit(self.layoutWidget_4)
-        self.lineEdit_11.setObjectName(u"lineEdit_11")
-
-        self.horizontalLayout_14.addWidget(self.lineEdit_11)
-
-
-        self.verticalLayout_7.addLayout(self.horizontalLayout_14)
-
         self.stackedWidget_1.addWidget(self.input_PCS)
         self.output_target = QGroupBox(self.centralwidget)
         self.output_target.setObjectName(u"output_target")
-        self.output_target.setGeometry(QRect(290, 150, 181, 111))
+        self.output_target.setGeometry(QRect(290, 160, 181, 121))
         self.stackedWidget_2 = QStackedWidget(self.output_target)
         self.stackedWidget_2.setObjectName(u"stackedWidget_2")
-        self.stackedWidget_2.setGeometry(QRect(9, 19, 171, 91))
+        self.stackedWidget_2.setGeometry(QRect(10, 20, 161, 91))
         self.output_ECEF = QWidget()
         self.output_ECEF.setObjectName(u"output_ECEF")
         self.layoutWidget_5 = QWidget(self.output_ECEF)
@@ -445,61 +452,67 @@ class Ui_COORD(object):
         self.stackedWidget_2.addWidget(self.output_GCS)
         self.output_PCS = QWidget()
         self.output_PCS.setObjectName(u"output_PCS")
-        self.layoutWidget_7 = QWidget(self.output_PCS)
-        self.layoutWidget_7.setObjectName(u"layoutWidget_7")
-        self.layoutWidget_7.setGeometry(QRect(0, 0, 155, 83))
-        self.verticalLayout_10 = QVBoxLayout(self.layoutWidget_7)
-        self.verticalLayout_10.setObjectName(u"verticalLayout_10")
-        self.verticalLayout_10.setContentsMargins(0, 0, 0, 0)
+        self.widget = QWidget(self.output_PCS)
+        self.widget.setObjectName(u"widget")
+        self.widget.setGeometry(QRect(0, 0, 151, 84))
+        self.verticalLayout_3 = QVBoxLayout(self.widget)
+        self.verticalLayout_3.setObjectName(u"verticalLayout_3")
+        self.verticalLayout_3.setContentsMargins(0, 0, 0, 0)
+        self.horizontalLayout_2 = QHBoxLayout()
+        self.horizontalLayout_2.setObjectName(u"horizontalLayout_2")
+        self.label_5 = QLabel(self.widget)
+        self.label_5.setObjectName(u"label_5")
+        self.label_5.setMaximumSize(QSize(30, 16777215))
+
+        self.horizontalLayout_2.addWidget(self.label_5)
+
+        self.comboBox_6 = QComboBox(self.widget)
+        self.comboBox_6.addItem("")
+        self.comboBox_6.addItem("")
+        self.comboBox_6.addItem("")
+        self.comboBox_6.addItem("")
+        self.comboBox_6.setObjectName(u"comboBox_6")
+        self.comboBox_6.setMaximumSize(QSize(120, 16777215))
+
+        self.horizontalLayout_2.addWidget(self.comboBox_6)
+
+
+        self.verticalLayout_3.addLayout(self.horizontalLayout_2)
+
         self.horizontalLayout_21 = QHBoxLayout()
         self.horizontalLayout_21.setObjectName(u"horizontalLayout_21")
-        self.label_20 = QLabel(self.layoutWidget_7)
+        self.label_20 = QLabel(self.widget)
         self.label_20.setObjectName(u"label_20")
 
         self.horizontalLayout_21.addWidget(self.label_20)
 
-        self.lineEdit_18 = QLineEdit(self.layoutWidget_7)
+        self.lineEdit_18 = QLineEdit(self.widget)
         self.lineEdit_18.setObjectName(u"lineEdit_18")
 
         self.horizontalLayout_21.addWidget(self.lineEdit_18)
 
 
-        self.verticalLayout_10.addLayout(self.horizontalLayout_21)
+        self.verticalLayout_3.addLayout(self.horizontalLayout_21)
 
         self.horizontalLayout_22 = QHBoxLayout()
         self.horizontalLayout_22.setObjectName(u"horizontalLayout_22")
-        self.label_21 = QLabel(self.layoutWidget_7)
+        self.label_21 = QLabel(self.widget)
         self.label_21.setObjectName(u"label_21")
 
         self.horizontalLayout_22.addWidget(self.label_21)
 
-        self.lineEdit_19 = QLineEdit(self.layoutWidget_7)
+        self.lineEdit_19 = QLineEdit(self.widget)
         self.lineEdit_19.setObjectName(u"lineEdit_19")
 
         self.horizontalLayout_22.addWidget(self.lineEdit_19)
 
 
-        self.verticalLayout_10.addLayout(self.horizontalLayout_22)
-
-        self.horizontalLayout_23 = QHBoxLayout()
-        self.horizontalLayout_23.setObjectName(u"horizontalLayout_23")
-        self.label_22 = QLabel(self.layoutWidget_7)
-        self.label_22.setObjectName(u"label_22")
-
-        self.horizontalLayout_23.addWidget(self.label_22)
-
-        self.lineEdit_20 = QLineEdit(self.layoutWidget_7)
-        self.lineEdit_20.setObjectName(u"lineEdit_20")
-
-        self.horizontalLayout_23.addWidget(self.lineEdit_20)
-
-
-        self.verticalLayout_10.addLayout(self.horizontalLayout_23)
+        self.verticalLayout_3.addLayout(self.horizontalLayout_22)
 
         self.stackedWidget_2.addWidget(self.output_PCS)
         self.pushButton = QPushButton(self.centralwidget)
         self.pushButton.setObjectName(u"pushButton")
-        self.pushButton.setGeometry(QRect(200, 200, 81, 23))
+        self.pushButton.setGeometry(QRect(200, 210, 81, 23))
         self.layoutWidget1 = QWidget(self.centralwidget)
         self.layoutWidget1.setObjectName(u"layoutWidget1")
         self.layoutWidget1.setGeometry(QRect(10, 120, 461, 24))
@@ -641,9 +654,15 @@ class Ui_COORD(object):
         self.label_9.setText(QCoreApplication.translate("COORD", u"L=", None))
         self.lineEdit_7.setText(QCoreApplication.translate("COORD", u"000:00:00.000000E", None))
         self.label_10.setText(QCoreApplication.translate("COORD", u"H=", None))
+        self.lineEdit_8.setText(QCoreApplication.translate("COORD", u"0.0", None))
+        self.label_4.setText(QCoreApplication.translate("COORD", u"\u6295\u5f71", None))
+        self.comboBox_5.setItemText(0, QCoreApplication.translate("COORD", u"Gauss-Kr\u00fcger-3", None))
+        self.comboBox_5.setItemText(1, QCoreApplication.translate("COORD", u"Gauss-Kr\u00fcger-6", None))
+        self.comboBox_5.setItemText(2, QCoreApplication.translate("COORD", u"UTM", None))
+        self.comboBox_5.setItemText(3, QCoreApplication.translate("COORD", u"EPSG 3857", None))
+
         self.label_11.setText(QCoreApplication.translate("COORD", u"x=", None))
         self.label_12.setText(QCoreApplication.translate("COORD", u"y=", None))
-        self.label_13.setText(QCoreApplication.translate("COORD", u"h=", None))
         self.output_target.setTitle(QCoreApplication.translate("COORD", u"\u8f93\u51fa\u76ee\u6807\u5750\u6807", None))
         self.label_14.setText(QCoreApplication.translate("COORD", u"X=", None))
         self.label_15.setText(QCoreApplication.translate("COORD", u"Y=", None))
@@ -651,9 +670,15 @@ class Ui_COORD(object):
         self.label_17.setText(QCoreApplication.translate("COORD", u"B=", None))
         self.label_18.setText(QCoreApplication.translate("COORD", u"L=", None))
         self.label_19.setText(QCoreApplication.translate("COORD", u"H=", None))
+        self.lineEdit_17.setText("")
+        self.label_5.setText(QCoreApplication.translate("COORD", u"\u6295\u5f71", None))
+        self.comboBox_6.setItemText(0, QCoreApplication.translate("COORD", u"Gauss-Kr\u00fcger-3", None))
+        self.comboBox_6.setItemText(1, QCoreApplication.translate("COORD", u"Gauss-Kr\u00fcger-6", None))
+        self.comboBox_6.setItemText(2, QCoreApplication.translate("COORD", u"UTM", None))
+        self.comboBox_6.setItemText(3, QCoreApplication.translate("COORD", u"EPSG 3857", None))
+
         self.label_20.setText(QCoreApplication.translate("COORD", u"x=", None))
         self.label_21.setText(QCoreApplication.translate("COORD", u"y=", None))
-        self.label_22.setText(QCoreApplication.translate("COORD", u"h=", None))
         self.pushButton.setText(QCoreApplication.translate("COORD", u"\u8f6c\u6362\u5750\u6807", None))
         self.label.setText(QCoreApplication.translate("COORD", u"\u692d\u7403", None))
         self.comboBox_3.setItemText(0, QCoreApplication.translate("COORD", u"WGS84", None))

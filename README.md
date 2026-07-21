@@ -2,6 +2,12 @@
 
 # CoordMaster
 
+**Desktop coordinate conversion tool built with PySide6 and PROJ**
+
+[English](README.md) | [中文](README.zh-CN.md)
+
+![CI](https://github.com/Phoenix0531-sudo/CoordMaster/actions/workflows/ci.yml/badge.svg)
+
 **坐标转换桌面工具 | Coordinate Conversion Desktop Tool**
 
 ![Python](https://img.shields.io/badge/Python-3.8%2B-blue)

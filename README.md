@@ -202,3 +202,7 @@ CoordMaster/
 ---
 
 <div align="center"><strong>Made for the geospatial and surveying community</strong></div>
+
+## License
+
+[MIT](LICENSE) — free for commercial use with attribution.

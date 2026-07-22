@@ -1,81 +1,71 @@
 # CoordMaster
 
-**基于 PySide6 与 PROJ 的桌面坐标转换工具**
+**桌面坐标转换工具（PySide6 + PROJ/pyproj）**
 
 [English](README.md) | [中文](README.zh-CN.md)
 
 ![CI](https://github.com/Phoenix0531-sudo/CoordMaster/actions/workflows/ci.yml/badge.svg)
 ![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)
 
-基于 PySide6 与 PROJ 的桌面坐标转换工具。
+CoordMaster 是一个**轻量桌面坐标转换工具**：十进制度 ↔ 度分秒，以及通过 **pyproj**（PROJ）做常见大地坐标 / 投影坐标转换。
 
-> 作者：[Phoenix0531-sudo](https://github.com/Phoenix0531-sudo) · 欢迎学习、二次开发与**商业使用**，请保留本仓库署名与许可证声明。
+面向 Windows 上的快速交互；核心在 `core.py`，可在无 GUI 环境下做单元测试。
 
-## 技术栈
+## 为什么做这个
 
-Python · PySide6 · PROJ
+外业与 GIS 场景频繁在 DMS、十进制度、投影坐标系之间切换。专用小工具比打开完整 GIS 套件更快。
 
-## 功能特性
+## 功能
 
-- 常见坐标系互转
-- 桌面 GUI（PySide6）
-- 依赖 PROJ 做可靠投影
+- 经纬度十进制度 ↔ 度分秒（处理秒溢出等边界）
+- 基于 `pyproj.Transformer` 的投影转换（参数见 `projection_settings.json`）
+- PySide6 界面，信号在 `signals.py` 绑定
 
-## 快速开始
+## 安装
 
 ```bash
 git clone https://github.com/Phoenix0531-sudo/CoordMaster.git
 cd CoordMaster
+pip install -r requirements.txt
 ```
 
+依赖：`PySide6`、`pyproj`。
+
+## 使用
+
 ```bash
-pip install -r requirements.txt
 python main.py
 ```
 
-更完整的英文说明见 [README.md](README.md)。
+无界面 API：
 
-## 仓库结构（摘要）
+```python
+from core import CoordinateConverterCore
 
-```
-CoordMaster/
-├─ .github/
-├─ docs/
-├─ CHANGELOG.md
-├─ core.py
-├─ Dockerfile
-├─ LICENSE
-├─ main.py
-├─ projection_settings.json
-├─ README.md
-├─ README.zh-CN.md
-├─ requirements.txt
-├─ signals.py
-├─ ui.py
-├─ window.py
+c = CoordinateConverterCore()
+print(c.convert_decimal_to_dms(39.912053, "lat"))
+print(c.convert_dms_to_decimal("31:13:49.44N"))
 ```
 
 ## 测试
 
 ```bash
-pip install pytest
-pytest -q
+pytest tests/
 ```
 
-仓库内 `tests/` 至少包含 smoke 测试；有完整测试套件时以 CI 为准。
+## 目录结构
 
-## CI
+```
+main.py / core.py / signals.py / ui.py
+projection_settings.json
+tests/test_dms.py
+```
 
-GitHub Actions（`push` / `pull_request`）会：
+## 明确不做
 
-- 安装依赖（requirements / pyproject）
-- 运行 `pytest`（**硬失败**）
-- 尽力做语法/结构检查
+- 不是完整 GIS（无图层、底图、批量 shapefile 流水线）
+- 不是 Web 服务
 
 ## 许可证
 
-[MIT](LICENSE) — 可自由使用、修改、分发与**商用**，需保留版权与许可声明（提及本仓库 / 作者即可）。
-
-## 关于
-
-维护者：[Phoenix0531-sudo](https://github.com/Phoenix0531-sudo)
+MIT。可在署名前提下商用。见 [LICENSE](LICENSE)。

@@ -1,21 +1,92 @@
 # CoordMaster
 
-**桌面坐标转换 — PySide6 + PROJ，面向日常 CRS 变换。**
+**桌面坐标转换 — PySide6 + pyproj，面向日常 CRS 变换。**
 
 [English](README.md) | [中文](README.zh-CN.md)
 
 [![CI](https://github.com/Phoenix0531-sudo/CoordMaster/actions/workflows/ci.yml/badge.svg)](https://github.com/Phoenix0531-sudo/CoordMaster/actions/workflows/ci.yml)
 [![License](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
+[![Python](https://img.shields.io/badge/Python-3.10%2B-blue)](https://www.python.org/)
+[![PySide6](https://img.shields.io/badge/PySide6-6.6%2B-green)](https://www.qt.io/)
 
-测绘/GIS 小工具：选源/目标坐标系，桌面转换。支持 UV lock CI。
+CoordMaster 是一个面向测绘 / GIS 的桌面小工具：选择源 / 目标坐标系，进行坐标转换并在 PySide6 界面中查看结果。转换由 **[pyproj](https://pyproj4.github.io/pyproj/stable/)**（PROJ 的 Python 绑定）驱动。
+
+> 精度说明：用于交互式、本地生产力场景。关键测绘结果请用经认证的软件复核。
+
+## 预览
+
+![CoordMaster](docs/screenshots/preview.png)
+
+## 转换能力矩阵
+
+| # | 方向 | 维度 | 说明 |
+|---|------|------|------|
+| 1 | 大地坐标 → ECEF | 3D | 经纬度高 → 空间直角 X/Y/Z |
+| 2 | ECEF → 大地坐标 | 3D | 空间直角 X/Y/Z → 经纬度高 |
+| 3 | 大地坐标 → 投影平面 | 2D | 经纬度 → 平面 x/y |
+| 4 | 投影平面 → 大地坐标 | 2D | 平面 x/y → 经纬度 |
+| 5 | ECEF → 投影平面 | 2D | 丢高程维 |
+| 6 | 投影平面 → ECEF | 2D | 高程按 0 处理 |
+
+另有两个工具解析器：
+- **十进制度 ↔ 度分秒（DMS）**（`39°54'43.39"N` ↔ `39.912055`），含浮点进位修正。
+- 通用 `transform_coordinates(x, y, z=None)`，通过 `pyproj.Transformer.from_crs(..., always_xy=True)` 支持任意 `source_crs` → `target_crs` 对。
+
+### 支持的投影
+
+- **高斯-克吕格 3° 带**
+- **高斯-克吕格 6° 带**
+- **UTM**
+- **Web Mercator — EPSG:3857**
+
+投影参数持久化到 `projection_settings.json`。
+
+## 架构
+
+```mermaid
+flowchart TD
+    main["main.py<br/>入口"] --> window["window.py<br/>MainWindow"]
+    window --> ui["ui.py<br/>Qt 控件 (Ui_COORD)"]
+    window --> signals["signals.py<br/>SignalHandler + 对话框"]
+    signals --> core["core.py<br/>CoordinateConverterCore"]
+    signals -.读写.-> cfg[("projection_settings.json")]
+    core --> pyproj["pyproj / PROJ<br/>坐标转换"]
+    ui.ui["ui.ui<br/>Qt Designer 源"] -.生成.-> ui
+```
+
+分层职责清晰：
+
+- **`ui.ui`** — Qt Designer 源，生成 `ui.py`。
+- **`ui.py`** — 生成的控件树（`Ui_COORD`），不含业务逻辑。
+- **`signals.py`** — `SignalHandler` 把用户操作接到转换流程；承载投影选择对话框与 JSON 持久化。
+- **`core.py`** — `CoordinateConverterCore`：构建在 pyproj 之上的纯转换引擎。
+- **`window.py` / `main.py`** — 组装 `QMainWindow` 并启动 Qt 事件循环。
+
+## 安装 / 运行
 
 ```bash
-pip install -r requirements.txt
+git clone https://github.com/Phoenix0531-sudo/CoordMaster.git
+cd CoordMaster
+pip install -r requirements.txt   # 或：uv sync
 python main.py
 pytest tests/
 ```
 
-关键成果请用经认证软件复核。
+要求 Python ≥ 3.10、PySide6 ≥ 6.6、pyproj ≥ 3.0。
+
+### Docker（仅用于构建校验）
+
+GUI 需要本地显示环境，镜像仅做导入校验：
+
+```bash
+docker build -t coordmaster .
+docker run --rm coordmaster python -c "from core import CoordinateConverterCore; print('CoordMaster imports OK')"
+```
+
+## 范围
+
+- **纳入：** 交互式 CRS 转换、批量坐标检视、本地生产力。
+- **不纳入：** 认证级地籍 / 大地生产 —— 关键结果请用授权软件复核。
 
 ## 许可证
 

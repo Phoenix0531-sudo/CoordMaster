@@ -105,31 +105,6 @@ class ProjectionDialog(QDialog):
         # 加载并显示设置
         self.load_settings()
 
-    def init_ui(self):
-        # 初始化不同的投影类型页面
-        self.projection_pages = {
-            "Gauss-Krüger Projection 3": {
-                "zone_input": self.zone_input_GK3,
-                "central_meridian_input": self.central_meridian_input_GK3,
-                "hemisphere_combo": None  # 不需要hemisphere_combo
-            },
-            "Gauss-Krüger Projection 6": {
-                "zone_input": self.zone_input_GK6,
-                "central_meridian_input": self.central_meridian_input_GK6,
-                "hemisphere_combo": None  # 不需要hemisphere_combo
-            },
-            "UTM": {
-                "zone_input": self.zone_input_UTM,
-                "central_meridian_input": self.central_meridian_input_UTM,
-                "hemisphere_combo": self.hemisphere_combo_UTM  # 需要确保hemisphere_combo初始化
-            },
-            "EPSG 3857": {
-                "zone_input": None,
-                "central_meridian_input": None,
-                "hemisphere_combo": None
-            }
-        }
-
     def load_external_data(self):
         """从外部文件加载投影数据"""
         try:
@@ -286,6 +261,28 @@ class ProjectionDialog(QDialog):
         self.save_settings()
         event.accept()
 
+    def get_projection(self):
+        """返回所有投影的当前设置，供 SignalHandler 使用。
+
+        返回结构:
+            {
+                "Gauss-Krüger Projection 3": {"zone": str, "central_meridian": str, "hemisphere": str},
+                ...
+            }
+        单独投影的 hemisphere 在不适用时(如 GK / EPSG 3857)为空串。
+        """
+        result = {}
+        for projection_type, controls in self.projection_pages.items():
+            zone_input = controls.get("zone_input")
+            central_meridian_input = controls.get("central_meridian_input")
+            hemisphere_combo = controls.get("hemisphere_combo")
+            result[projection_type] = {
+                "zone": zone_input.text() if zone_input else "",
+                "central_meridian": central_meridian_input.text() if central_meridian_input else "",
+                "hemisphere": hemisphere_combo.currentText() if hemisphere_combo else "",
+            }
+        return result
+
 class SignalHandler:
     def __init__(self, ui):
         self.ui = ui
@@ -307,8 +304,8 @@ class SignalHandler:
     def show_projection_dialog(self):
         dialog = ProjectionDialog(self)
         if dialog.exec_() == QDialog.Accepted:
-            # 获取当前选择的投影类型的参数
-            self.selected_projection = dialog.get_projection()["projection"]
+            # 当前选中投影类型由 ProjectionDialog 维护，无额外 KeyError 风险
+            self.selected_projection = dialog.current_projection
             # 获取所有投影的参数
             all_projection_params = dialog.get_projection()
 
@@ -392,10 +389,11 @@ class SignalHandler:
         if params is None:
             params = {}
 
-        # 椭球参数映射
+        # 椭球参数映射：+datum=CGCS2000 在当前 PROJ 中不被识别（CRSError: Unknown value
+        # for datum），改用显式椭球参数 + towgs84=0,0,0（CGCS2000 与 WGS84 实现差异 < cm 级）
         ellipsoid_to_proj = {
             "WGS84": "+datum=WGS84",
-            "CGCS2000": "+datum=CGCS2000",
+            "CGCS2000": "+a=6378137 +rf=298.257222101 +towgs84=0,0,0",
             "北京54": "+a=6378245 +rf=298.3",
             "国家80": "+a=6378140 +rf=298.257"
         }
@@ -486,7 +484,7 @@ class SignalHandler:
                 h = float(self.ui.lineEdit_11.text())
 
                 if self.ui.stackedWidget_2.currentIndex() == 0:  # 转换为空间直角坐标
-                    x_ecef, y_ecef, z_ecef = self.converter.plane_to_ecef(x, y, 0,source_crs, target_crs)
+                    x_ecef, y_ecef, z_ecef = self.converter.plane_to_ecef(x, y, h, source_crs, target_crs)
                     self.display_ecef(x_ecef, y_ecef, z_ecef)
 
                 elif self.ui.stackedWidget_2.currentIndex() == 1:  # 转换为大地坐标

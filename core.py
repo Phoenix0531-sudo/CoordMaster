@@ -166,15 +166,3 @@ class CoordinateConverterCore:
         x, y, z = transformer.transform(x, y, z)  # 转换为ECEF坐标
         return x, y, z
 
-    # ----------------- 通用转换函数 -----------------
-    def transform_coordinates(self, x, y, z=None, source_crs="EPSG:4326", target_crs="EPSG:3857"):
-        """
-        通用坐标转换函数，支持三维和二维
-        """
-        transformer = Transformer.from_crs(source_crs, target_crs, always_xy=True)
-        if z is not None:
-            x_out, y_out, z_out = transformer.transform(x, y, z)
-            return x_out, y_out, z_out
-        else:
-            x_out, y_out = transformer.transform(x, y)
-            return x_out, y_out

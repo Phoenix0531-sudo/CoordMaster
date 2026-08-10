@@ -11,7 +11,7 @@
     },
     "UTM": {
         "zone": "50",
-        "central_meridian": "291",
+        "central_meridian": "117",
         "hemisphere": "northern"
     },
     "EPSG 3857": {

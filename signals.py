@@ -1,6 +1,4 @@
 # signals.py
-import os
-
 from PySide6.QtGui import Qt
 from PySide6.QtWidgets import QMessageBox, QDialog, QVBoxLayout, QLabel, QComboBox, QPushButton, QLineEdit, QSizePolicy, \
     QSpacerItem, QWidget, QHBoxLayout, QStackedWidget, QButtonGroup, QSplitter
@@ -11,6 +9,14 @@ import json
 
 
 class ProjectionDialog(QDialog):
+    # 三种显式参数投影的空设置默认值（EPSG 3857 不带参数，不在此列）。
+    # load_external_data 与 load_settings 共用，避免两处重复手写。
+    _DEFAULT_PROJECTION_DATA = {
+        "Gauss-Krüger Projection 3": {"zone": "", "central_meridian": ""},
+        "Gauss-Krüger Projection 6": {"zone": "", "central_meridian": ""},
+        "UTM": {"zone": "", "central_meridian": "", "hemisphere": ""},
+    }
+
     def __init__(self, parent=None):
         if isinstance(parent, QWidget):
             super().__init__(parent)
@@ -108,15 +114,11 @@ class ProjectionDialog(QDialog):
     def load_external_data(self):
         """从外部文件加载投影数据"""
         try:
-            with open("projection_data.json", "r") as file:
+            with open("projection_data.json", "r", encoding="utf-8") as file:
                 self.projection_data = json.load(file)
         except FileNotFoundError:
             print("投影数据文件未找到，使用默认设置")
-            self.projection_data = {
-                "Gauss-Krüger Projection 3": {"zone": "", "central_meridian": ""},
-                "Gauss-Krüger Projection 6": {"zone": "", "central_meridian": ""},
-                "UTM": {"zone": "", "central_meridian": "", "hemisphere": ""},
-            }
+            self.projection_data = {k: dict(v) for k, v in self._DEFAULT_PROJECTION_DATA.items()}
 
     def calculate_central_meridian(self):
         """根据带号计算中央经线"""
@@ -127,14 +129,24 @@ class ProjectionDialog(QDialog):
             return
 
         zone = int(zone)
+
+        # 茗号范围校验：UTM 为 1..60；高斯-克吕格为正整数。越界不再计算中央经线。
+        if self.current_projection == "UTM":
+            if not (1 <= zone <= 60):
+                QMessageBox.warning(self, "带号越界", f"UTM 带号应为 1..60，当前为 {zone}")
+                return
+        elif zone <= 0:
+            QMessageBox.warning(self, "带号越界", f"高斯-克吕格带号应为正整数，当前为 {zone}")
+            return
+
         central_meridian = None
 
         if self.current_projection == "Gauss-Krüger Projection 3":
-            central_meridian = (zone - 1) * 3 + 1.5
+            central_meridian = zone * 3
         elif self.current_projection == "Gauss-Krüger Projection 6":
-            central_meridian = (zone - 1) * 6 + 3
+            central_meridian = zone * 6 - 3
         elif self.current_projection == "UTM":
-            central_meridian = (zone - 1) * 6 - 3
+            central_meridian = zone * 6 - 183
 
         # 更新中央经线输入框
         central_meridian_input = self.projection_pages[self.current_projection]["central_meridian_input"]
@@ -222,22 +234,21 @@ class ProjectionDialog(QDialog):
 
     def load_settings(self):
         """加载设置"""
+        file_path = "projection_settings.json"
+        print(f"加载投影设置文件: {file_path}")
         try:
-            file_path = "projection_settings.json"
-            print(f"加载投影设置文件: {file_path}")
-
-            if not os.path.exists(file_path):
-                print("文件不存在，使用默认设置")
-                self.projection_data = {
-                    "Gauss-Krüger Projection 3": {"zone": "", "central_meridian": ""},
-                    "Gauss-Krüger Projection 6": {"zone": "", "central_meridian": ""},
-                    "UTM": {"zone": "", "central_meridian": "", "hemisphere": ""},
-                }
-                return
-
             with open(file_path, "r", encoding="utf-8") as file:
                 saved_settings = json.load(file)
+        except FileNotFoundError:
+            print("文件不存在，使用默认设置")
+            self.projection_data = {k: dict(v) for k, v in self._DEFAULT_PROJECTION_DATA.items()}
+            return
+        except Exception as e:
+            print(f"加载设置时出错: {e}")
+            self.projection_data = {k: dict(v) for k, v in self._DEFAULT_PROJECTION_DATA.items()}
+            return
 
+        try:
             # 加载每个投影类型的设置
             for projection_type in self.projection_pages:
                 settings = saved_settings.get(projection_type, {})
@@ -333,49 +344,6 @@ class SignalHandler:
 
     def on_choose_target_PCS_clicked(self):
         self.ui.stackedWidget_2.setCurrentIndex(2)  # 切换到“平面坐标”页面
-
-    def get_projection_params(self, projection_type, all_projection_params):
-        """
-        根据选择的投影类型，从提供的所有投影信息字典中获取相关参数。
-        :param projection_type: 选择的投影类型。
-        :param all_projection_params: 包含所有投影类型及其相关参数的字典。
-        :return: 字典，包含投影所需的参数。
-        """
-        # 检查投影类型是否在给定的字典中
-        if projection_type not in all_projection_params:
-            raise ValueError(f"未知的投影类型: {projection_type}")
-
-        # 获取选定投影的参数
-        projection_params = all_projection_params[projection_type]
-
-        # 根据投影类型提取所需参数
-        params = {}
-
-        if projection_type == "Gauss-Krüger-3" or projection_type == "Gauss-Krüger-6":
-            # 高斯-克吕格投影 (3度带或6度带) 提取中央经线
-            # 如果没有提供 central_meridian，抛出错误，表示该参数是必需的
-            if "central_meridian" not in projection_params:
-                raise ValueError(f"投影类型 {projection_type} 缺少 central_meridian 参数")
-            params["central_meridian"] = projection_params["central_meridian"]
-
-        elif projection_type == "UTM":
-            # UTM 投影提取带号和半球
-            if "zone" not in projection_params:
-                raise ValueError(f"投影类型 {projection_type} 缺少 zone 参数")
-            if "hemisphere" not in projection_params:
-                raise ValueError(f"投影类型 {projection_type} 缺少 hemisphere 参数")
-
-            params["zone"] = projection_params["zone"]
-            params["hemisphere"] = projection_params["hemisphere"]
-
-        elif projection_type == "EPSG 3857":
-            # EPSG 3857 投影 (Web Mercator) 不需要额外的参数，可以忽略
-            params["R"] = projection_params.get("R", 6378137)  # 如果存在，使用地球半径
-
-        else:
-            raise ValueError(f"无法识别的投影类型: {projection_type}")
-
-        return params
 
     def get_crs_definition(self, ellipsoid, projection, params=None):
         """

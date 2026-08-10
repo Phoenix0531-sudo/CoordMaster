@@ -1,4 +1,4 @@
-# signal.py
+# signals.py
 import os
 
 from PySide6.QtGui import Qt

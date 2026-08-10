@@ -162,8 +162,8 @@ class CoordinateConverterCore:
         # 创建转换器对象
         transformer = pyproj.Transformer.from_crs(plane_crs, ecef_crs, always_xy=True)
 
-        # 执行转换
-        x, y, z = transformer.transform(x, y, 0)  # 转换为ECEF坐标
+        # 执行转换：使用传入的 z（平面坐标无高程时调用方传 0）
+        x, y, z = transformer.transform(x, y, z)  # 转换为ECEF坐标
         return x, y, z
 
     # ----------------- 通用转换函数 -----------------

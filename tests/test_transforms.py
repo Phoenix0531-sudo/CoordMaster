@@ -78,18 +78,20 @@ def test_plane_to_geodetic_round_trips(core):
 
 
 # ---------- 5/6: ECEF <-> Projected plane ----------
-def test_ecef_to_plane_returns_feasible_planar_coords(core):
-    """ECEF -> plane: EPSG:3857 produces meter-scale Web Mercator coords.
+def test_ecef_to_plane_matches_reference(core):
+    """ECEF -> plane must match pyproj's authoritative chain to within 1m.
 
-    Cross-dimension (3D ECEF -> 2D plane) goes through an internal geodetic
-    intermediate in pyproj; verify that both outputs are within the valid
-    3857 envelope (-20M..+20M) for a mid-latitude point rather than asserting
-    exact equality with a different projection chain (which gave false negatives).
+    Regression guard for the bug where ecef_to_plane discarded z and called
+    transformer.transform(x, y) only — that projected the ECEF point with
+    z=0 (equator plane), yielding y=0 and a multi-MILLION-meter offset on
+    the y output. The fix passes (x, y, z) so PROJ can rebuild geodetic
+    coords internally before projecting.
     """
     X, Y, Z = _ref_beijing_ecef()
     x, y = core.ecef_to_plane(X, Y, Z, "EPSG:4978", "EPSG:3857")
-    assert -20e6 < x < 20e6, x
-    assert -20e6 < y < 20e6, y
+    refX, refY = _ref_beijing_3857()
+    assert abs(x - refX) < TOL_M, (x, refX)
+    assert abs(y - refY) < TOL_M, (y, refY)
 
 
 def test_plane_to_ecef_uses_passed_z_not_zero():

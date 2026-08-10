@@ -149,8 +149,9 @@ class CoordinateConverterCore:
         # 创建转换器对象
         transformer = pyproj.Transformer.from_crs(ecef_crs, plane_crs, always_xy=True)
 
-        # 执行转换
-        x_proj, y_proj = transformer.transform(x, y)  # 转换为平面坐标
+        # 执行转换：ECEF 是三维坐标系，必须传 z 才能在内部重建经纬高再投影。
+        # 返回 3 元组 (x_proj, y_proj, h) — 平面坐标无高程意义，丢弃 h。
+        x_proj, y_proj, _ = transformer.transform(x, y, z)  # 转换为平面坐标
         return x_proj, y_proj
 
     def plane_to_ecef(self, x, y, z, source_crs, target_crs):

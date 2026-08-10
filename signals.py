@@ -314,7 +314,7 @@ class SignalHandler:
 
     def show_projection_dialog(self):
         dialog = ProjectionDialog(self)
-        if dialog.exec_() == QDialog.Accepted:
+        if dialog.exec() == QDialog.Accepted:
             # 当前选中投影类型由 ProjectionDialog 维护，无额外 KeyError 风险
             self.selected_projection = dialog.current_projection
             # 获取所有投影的参数

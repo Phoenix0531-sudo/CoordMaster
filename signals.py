@@ -298,6 +298,10 @@ class SignalHandler:
     def __init__(self, ui):
         self.ui = ui
         self.converter = CoordinateConverterCore()
+        # 用产在 ProjectionDialog 里保存的所有投影参数；空 dict 表示未配置过。
+        # perform_conversion 调 get_crs_definition 时把这些参数进去，
+        # 让对话框里的 zone/中央经线/半球真正进入转换路径（之前被默认值覆盖）。
+        self.projection_params = {}
 
         # 连接信号到槽函数
         self.ui.choose_origin_ECEF.clicked.connect(self.on_choose_origin_ECEF_clicked)
@@ -306,7 +310,6 @@ class SignalHandler:
         self.ui.choose_target_ECEF.clicked.connect(self.on_choose_target_ECEF_clicked)
         self.ui.GCS_2.clicked.connect(self.on_GCS_2_clicked)
         self.ui.choose_target_PCS.clicked.connect(self.on_choose_target_PCS_clicked)
-        self.ui.pushButton.clicked.connect(self.perform_conversion)
 
         # 连接信号
         self.ui.map_projection.triggered.connect(self.show_projection_dialog)
@@ -317,13 +320,11 @@ class SignalHandler:
         if dialog.exec() == QDialog.Accepted:
             # 当前选中投影类型由 ProjectionDialog 维护，无额外 KeyError 风险
             self.selected_projection = dialog.current_projection
-            # 获取所有投影的参数
-            all_projection_params = dialog.get_projection()
+            # 获取所有投影的参数并保存为供 perform_conversion 使用
+            self.projection_params = dialog.get_projection()
 
-            # 在此处处理或显示所有投影的参数
             print(f"当前选择的投影: {self.selected_projection}")
-
-            for projection, params in all_projection_params.items():
+            for projection, params in self.projection_params.items():
                 print(f"投影类型: {projection}")
                 print(f"  带号: {params['zone']}, 半球: {params['hemisphere']}, 中央经线: {params['central_meridian']}")
 
@@ -388,8 +389,11 @@ class SignalHandler:
         elif projection == "UTM":
             # UTM 投影
             zone = params.get("zone", 50)  # 使用params中的带号，若没有则使用默认值
-            hemisphere = params.get("hemisphere", "north")  # 使用params中的半球，默认为北半球
-            hemisphere_flag = "+north" if hemisphere == "north" else "+south"
+            # ProjectionDialog 里 hemisphere_combo 用 "northern"/"southern"（全词），
+            # 早期代码这里比的是 "north"（缩写），两者不等时会错走 +south 默认分支，
+            # 把北半球点映射到南半球，造成数百万米偏移。统一兼容两种写法。
+            hemisphere = params.get("hemisphere", "north")
+            hemisphere_flag = "+south" if hemisphere in ("south", "southern") else "+north"
             return f"+proj=utm +zone={zone} {hemisphere_flag} {ellipsoid_proj} +units=m +no_defs"
 
         elif projection == "EPSG 3857":
@@ -409,9 +413,13 @@ class SignalHandler:
             source_projection = self.ui.comboBox_5.currentText()
             target_projection = self.ui.comboBox_6.currentText()
 
-            # 获取源和目标 CRS 定义
-            source_crs = self.get_crs_definition(source_ellipsoid, source_projection)
-            target_crs = self.get_crs_definition(target_ellipsoid, target_projection)
+            # 获取源和目标 CRS 定义。传 self.projection_params 中对应投影的参数，
+            # 否则 get_crs_definition 会回退到硬编码默认值（zone=50 / central_meridian=105），
+            # 这会让 ProjectionDialog 里设的参数被默默忽略。空 dict fallback 是无意义占位。
+            source_crs = self.get_crs_definition(source_ellipsoid, source_projection,
+                                                 self.projection_params.get(source_projection, {}))
+            target_crs = self.get_crs_definition(target_ellipsoid, target_projection,
+                                                 self.projection_params.get(target_projection, {}))
 
             # 根据输入页面状态执行不同的转换
             if self.ui.stackedWidget_1.currentIndex() == 0:  # 空间直角坐标 -> 大地坐标 / 平面坐标
@@ -427,6 +435,9 @@ class SignalHandler:
                     x_proj, y_proj = self.converter.ecef_to_plane(x, y, z, source_crs, target_crs)
                     self.ui.lineEdit_18.setText(f"{x_proj:.4f}")
                     self.ui.lineEdit_19.setText(f"{y_proj:.4f}")
+
+                else:
+                    self._notify_same_kind_no_op()
 
             elif self.ui.stackedWidget_1.currentIndex() == 1:  # 大地坐标 -> 空间直角坐标 / 平面坐标
                 lat_str = self.ui.lineEdit_6.text()
@@ -446,6 +457,9 @@ class SignalHandler:
                     self.ui.lineEdit_18.setText(f"{x_proj:.4f}")
                     self.ui.lineEdit_19.setText(f"{y_proj:.4f}")
 
+                else:
+                    self._notify_same_kind_no_op()
+
             elif self.ui.stackedWidget_1.currentIndex() == 2:  # 平面坐标 -> 空间直角坐标 / 大地坐标
                 x = float(self.ui.lineEdit_9.text())
                 y = float(self.ui.lineEdit_10.text())
@@ -459,8 +473,20 @@ class SignalHandler:
                     lat, lon = self.converter.plane_to_geodetic(x, y, source_crs, target_crs)
                     self.display_geodetic(lat, lon, h)
 
+                else:
+                    self._notify_same_kind_no_op()
+
+            else:
+                # stackedWidget_1 各类下的 stackedWidget_2 均应有命中分支；
+                # 该 else 为保护路径，面向未来面板扩展。
+                self._notify_same_kind_no_op()
+
         except Exception as e:
             QMessageBox.critical(None, "转换错误", f"错误: {str(e)}")
+
+    def _notify_same_kind_no_op(self):
+        """需在同类转换（如 ECEF->ECEF）时提示无需转换，避免静默无响应。"""
+        QMessageBox.information(None, "无需转换", "源与目标坐标系类型相同，无需转换。")
 
     def display_geodetic(self, lat, lon, h):
         lat_dms = self.converter.convert_decimal_to_dms(lat, 'lat')

@@ -26,7 +26,7 @@ CoordMaster is a small desktop survey/GIS helper: pick a source/target coordinat
 | 3 | Geodetic → Projected plane | 2D | lat/lon → planar x/y |
 | 4 | Projected plane → Geodetic | 2D | planar x/y → lat/lon |
 | 5 | ECEF → Projected plane | 2D | drops height dimension |
-| 6 | Projected plane → ECEF | 2D | height assumed 0 |
+| 6 | Projected plane → ECEF | 3D | uses passed-in height as Z |
 
 Plus two utility parsers:
 - **Decimal degrees ↔ DMS** (`39°54'43.39"N` ↔ `39.912055`) with floating-point carry correction.
@@ -40,6 +40,10 @@ Plus two utility parsers:
 - **Web Mercator — EPSG:3857**
 
 Projection parameters persist to `projection_settings.json`.
+
+> **Note** — selecting the *same* input and output coordinate kind (e.g. ECEF → ECEF) is treated as a no-op and surfaces a "no need to convert" message box rather than silently switching panels.
+
+UI combo-box text uses the hyphenated form (`Gauss-Krüger-3` / `Gauss-Krüger-6`) which the conversion engine matches exactly — the dashed and spaced variants are the same projection.
 
 ## Architecture
 

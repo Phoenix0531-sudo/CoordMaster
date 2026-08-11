@@ -1,3 +1,7 @@
+<p align="center">
+  <img src="logos/export/logo-256.png" alt="CoordMaster logo" width="120" />
+</p>
+
 # CoordMaster
 
 **Desktop coordinate conversion — PySide6 UI + pyproj transforms for everyday CRS work.**
@@ -29,7 +33,7 @@ CoordMaster is a small desktop survey/GIS helper: pick a source/target coordinat
 | 6 | Projected plane → ECEF | 3D | uses passed-in height as Z |
 
 Plus two utility parsers:
-- **Decimal degrees ↔ DMS** (`39°54'43.39"N` ↔ `39.912055`) with floating-point carry correction.
+- **Decimal degrees ↔ DMS** (`39:54:43.39N` ↔ `39.912055`) with floating-point carry correction.
 - A general `transform_coordinates(x, y, z=None)` for any `source_crs` → `target_crs` pair through `pyproj.Transformer.from_crs(..., always_xy=True)`.
 
 ### Supported projections

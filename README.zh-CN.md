@@ -1,3 +1,7 @@
+<p align="center">
+  <img src="logos/export/logo-256.png" alt="CoordMaster logo" width="120" />
+</p>
+
 # CoordMaster
 
 **桌面坐标转换 — PySide6 + pyproj，面向日常 CRS 变换。**
@@ -26,10 +30,10 @@ CoordMaster 是一个面向测绘 / GIS 的桌面小工具：选择源 / 目标�
 | 3 | 大地坐标 → 投影平面 | 2D | 经纬度 → 平面 x/y |
 | 4 | 投影平面 → 大地坐标 | 2D | 平面 x/y → 经纬度 |
 | 5 | ECEF → 投影平面 | 2D | 丢高程维 |
-| 6 | 投影平面 → ECEF | 2D | 高程按 0 处理 |
+| 6 | 投影平面 → ECEF | 3D | 传入的高度作为 Z |
 
 另有两个工具解析器：
-- **十进制度 ↔ 度分秒（DMS）**（`39°54'43.39"N` ↔ `39.912055`），含浮点进位修正。
+- **十进制度 ↔ 度分秒（DMS）**（`39:54:43.39N` ↔ `39.912055`），含浮点进位修正。
 - 通用 `transform_coordinates(x, y, z=None)`，通过 `pyproj.Transformer.from_crs(..., always_xy=True)` 支持任意 `source_crs` → `target_crs` 对。
 
 ### 支持的投影
@@ -40,6 +44,10 @@ CoordMaster 是一个面向测绘 / GIS 的桌面小工具：选择源 / 目标�
 - **Web Mercator — EPSG:3857**
 
 投影参数持久化到 `projection_settings.json`。
+
+> **说明** — 输入与输出选择*同*坐标系（如 ECEF → ECEF）时视为无需转换，会弹一个“无需转换”提示框，而不是静默不响应。
+
+UI 下拉框文字使用带连字符形式（`Gauss-Krüger-3` / `Gauss-Krüger-6`），转换引擎与之完全匹配——这与你看到的“高斯-克吕格 3° 带”是同一投影。
 
 ## 架构
 

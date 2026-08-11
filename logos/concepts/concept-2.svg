@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <g id="background">
+    <rect x="0" y="0" width="512" height="512" rx="96" fill="#2B2D42"/>
+  </g>
+  <g id="icon">
+    <!-- Three coordinate classes (ECEF plane / geodetic globe / planar) as
+         concentric rings, rotated torus perspective:
+         outer  = plane (square paper)
+         middle = geodetic (circle globe)
+         inner  = ECEF (cross 3D axes cube)
+         All share the gold hub — the one anchor point transformed across kinds. -->
+    <rect x="112" y="112" width="288" height="288"
+          fill="none" stroke="#6CA866" stroke-width="14" rx="24"/>
+    <circle cx="256" cy="256" r="120"
+            fill="none" stroke="#6CA866" stroke-width="14" opacity="0.85"/>
+    <line x1="256" y1="156" x2="256" y2="356" stroke="#3D5BA9" stroke-width="14"/>
+    <line x1="156" y1="256" x2="356" y2="256" stroke="#3D5BA9" stroke-width="14"/>
+    <line x1="186" y1="186" x2="326" y2="326" stroke="#3D5BA9" stroke-width="14"
+          stroke-linecap="round"/>
+    <!-- Shared gold hub: the one point flowing through every kind -->
+    <circle cx="256" cy="256" r="34" fill="#F2C14E"/>
+  </g>
+</svg>

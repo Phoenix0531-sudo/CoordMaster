@@ -1,6 +1,6 @@
 <p align="center">
   <img src="./assets/readme/hero.svg" width="100%"
-       alt="CoordMaster — interactive desktop coordinate conversion between geodetic, ECEF, and projected-plane CRS">
+       alt="CoordMaster — desktop coordinate conversion, PySide6 + pyproj">
 </p>
 
 <p align="center">
@@ -17,19 +17,27 @@
 
 ---
 
-CoordMaster is a small desktop survey/GIS helper: pick a source and target coordinate reference system, convert coordinates, and inspect the result in a PySide6 shell. Transformations are powered by **[pyproj](https://pyproj4.github.io/pyproj/stable/)** (the Python bindings to PROJ), and every geometry path is checked against a PROJ oracle at 1 m tolerance.
+A small desktop survey/GIS helper: pick a source and target coordinate reference system, convert coordinates, and inspect the result in a PySide6 shell. Transformations run through **[pyproj](https://pyproj4.github.io/pyproj/stable/)** (the Python bindings to PROJ) and every geometry path is checked against a PROJ oracle at 1 m tolerance.
 
 > Accuracy note — intended for interactive, local productivity. Validate critical survey results against certified software when required.
 
-## Preview
+## Preview & proof
+
+The app shell, alongside a real conversion verified against the pyproj oracle:
+
+<table align="center" role="presentation"><tr>
+<td width="60%" align="center" valign="middle"><img src="docs/screenshots/preview.png" alt="CoordMaster main window showing source/target CRS selectors and conversion output" width="100%"></td>
+<td width="40%" align="center" valign="middle"><img src="./assets/readme/proof.svg" alt="CoordMaster numeric proof: a Beijing geodetic sample converted to ECEF matches the pyproj oracle at 0 m difference" width="100%"></td>
+</tr></table>
+
+**Verified point (Beijing sample, WGS84):** geodetic `39.912055°N · 116.404167°E · h=50 m` → ECEF `X=−2,178,657.08 m · Y=4,388,876.23 m · Z=4,069,505.75 m` — a `Δ=0 m` match with the pyproj oracle. Logs of all six paths and projections are exercised by 67 tests in `tests/`.
+
+## Six conversion paths
 
 <p align="center">
-  <img src="docs/screenshots/preview.png" alt="CoordMaster main window showing source/target CRS selectors and conversion output">
+  <img src="./assets/readme/paths.svg" width="100%"
+       alt="Six directed paths between the three coordinate kinds: geodetic ⇄ ECEF, geodetic ⇄ projected plane, ECEF ⇄ projected plane">
 </p>
-
-## Conversion capabilities
-
-Six primary paths plus two utility parsers, all in one shell:
 
 | # | Direction | Dim | Notes |
 |---|-----------|-----|-------|

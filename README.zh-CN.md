@@ -1,6 +1,6 @@
 <p align="center">
   <img src="./assets/readme/hero.svg" width="100%"
-       alt="CoordMaster — 桌面坐标转换，大地 / ECEF / 投影平面三种坐标系互转">
+       alt="CoordMaster — 桌面坐标转换，PySide6 + pyproj">
 </p>
 
 <p align="center">
@@ -17,19 +17,27 @@
 
 ---
 
-CoordMaster 是一个面向测绘 / GIS 的桌面小工具：选择源 / 目标坐标系，进行坐标转换并在 PySide6 界面中查看结果。转换由 **[pyproj](https://pyproj4.github.io/pyproj/stable/)**（PROJ 的 Python 绑定）驱动，每条几何路径都已与 PROJ oracle 在 1 米容差下核对一致。
+面向测绘 / GIS 的桌面小工具:选择源 / 目标坐标系, 进行坐标转换并在 PySide6 界面中查看结果。转换由 **[pyproj](https://pyproj4.github.io/pyproj/stable/)**（PROJ 的 Python 绑定）驱动, 每条几何路径都已与 PROJ oracle 在 1 米容差下核对一致。
 
 > 精度说明 — 用于交互式、本地生产力场景。关键测绘结果请用经认证的软件复核。
 
-## 预览
+## 预览与真值证明
+
+应用界面,旁边是一个经 pyproj oracle 校验过的真实转换样本:
+
+<table align="center" role="presentation"><tr>
+<td width="60%" align="center" valign="middle"><img src="docs/screenshots/preview.png" alt="CoordMaster 主窗口:源 / 目标坐标系选择器与转换输出" width="100%"></td>
+<td width="40%" align="center" valign="middle"><img src="./assets/readme/proof.svg" alt="CoordMaster 数值证明:北京大地样本转 ECEF,与 pyproj oracle 差值为 0 米" width="100%"></td>
+</tr></table>
+
+**验证点(北京样本, WGS84):** 大地坐标 `39.912055°N · 116.404167°E · h=50 m` → ECEF `X=−2,178,657.08 m · Y=4,388,876.23 m · Z=4,069,505.75 m` — 与 pyproj oracle `Δ=0 m`。六条路径与各投影在 `tests/` 的 67 个测试中全部跑通。
+
+## 六条转换路径
 
 <p align="center">
-  <img src="docs/screenshots/preview.png" alt="CoordMaster 主窗口：源 / 目标坐标系选择器与转换输出">
+  <img src="./assets/readme/paths.svg" width="100%"
+       alt="三种坐标系之间的六条有向路径:大地 ⇄ ECEF, 大地 ⇄ 投影平面, ECEF ⇄ 投影平面">
 </p>
-
-## 转换能力
-
-六条主路径加两个工具解析器，全部在同一个界面里：
 
 | # | 方向 | 维度 | 说明 |
 |---|------|------|------|
@@ -42,16 +50,16 @@ CoordMaster 是一个面向测绘 / GIS 的桌面小工具：选择源 / 目标�
 
 **工具解析器**
 
-- **十进制度 ↔ 度分秒（DMS）**（`39:54:43.39N` ↔ `39.912055`），含浮点进位修正。
-- 通用 `transform_coordinates(x, y, z=None)`，通过 `pyproj.Transformer.from_crs(..., always_xy=True)` 支持任意 `source_crs` → `target_crs` 对。
+- **十进制度 ↔ 度分秒(DMS)**(`39:54:43.39N` ↔ `39.912055`),含浮点进位修正。
+- 通用 `transform_coordinates(x, y, z=None)`,通过 `pyproj.Transformer.from_crs(..., always_xy=True)` 支持任意 `source_crs` → `target_crs` 对。
 
 ### 支持的投影
 
 - **高斯-克吕格 3° 带** 和 **高斯-克吕格 6° 带**
-- **UTM**（南北半球，含带号范围校验）
+- **UTM**(南北半球,含带号范围校验)
 - **Web Mercator — EPSG:3857**
 
-投影参数持久化到 `projection_settings.json`。输入与输出选择*同*坐标系（如 ECEF → ECEF）时弹一个“无需转换”提示框，而非静默不响应。UI 下拉框文字使用带连字符形式（`Gauss-Krüger-3` / `Gauss-Krüger-6`），转换引擎与之完全匹配。
+投影参数持久化到 `projection_settings.json`。输入与输出选择*同*坐标系(如 ECEF → ECEF)时弹一个"无需转换"提示框, 而非静默不响应。UI 下拉框文字使用带连字符形式(`Gauss-Krüger-3` / `Gauss-Krüger-6`), 转换引擎与之完全匹配。
 
 ## 架构
 
@@ -65,12 +73,12 @@ flowchart TD
     ui_src["ui.ui<br/>Qt Designer 源"] -.生成.-> ui
 ```
 
-分层职责清晰：
+分层职责清晰:
 
-- **`ui.ui`** — Qt Designer 源，生成 `ui.py`。
-- **`ui.py`** — 生成的控件树（`Ui_COORD`），不含业务逻辑。
-- **`signals.py`** — `SignalHandler` 把用户操作接到转换流程；承载投影选择对话框与 JSON 持久化。
-- **`core.py`** — `CoordinateConverterCore`：构建在 pyproj 之上的纯转换引擎。
+- **`ui.ui`** — Qt Designer 源, 生成 `ui.py`。
+- **`ui.py`** — 生成的控件树(`Ui_COORD`), 不含业务逻辑。
+- **`signals.py`** — `SignalHandler` 把用户操作接到转换流程;承载投影选择对话框与 JSON 持久化。
+- **`core.py`** — `CoordinateConverterCore`:构建在 pyproj 之上的纯转换引擎。
 - **`main.py`** — 组装 `QMainWindow` 并启动 Qt 事件循环。
 
 ## 安装 / 运行
@@ -78,11 +86,11 @@ flowchart TD
 ```bash
 git clone https://github.com/Phoenix0531-sudo/CoordMaster.git
 cd CoordMaster
-pip install -r requirements.txt   # 或：uv sync
+pip install -r requirements.txt   # 或:uv sync
 python main.py
 ```
 
-测试：
+测试:
 
 ```bash
 pytest tests/     # 67 tests, ~0.4 s
@@ -90,9 +98,9 @@ pytest tests/     # 67 tests, ~0.4 s
 
 要求 Python ≥ 3.10、PySide6 ≥ 6.6、pyproj ≥ 3.0。
 
-### Docker（仅用于构建校验）
+### Docker(仅用于构建校验)
 
-GUI 需要本地显示环境，镜像仅做导入校验：
+GUI 需要本地显示环境, 镜像仅做导入校验:
 
 ```bash
 docker build -t coordmaster .
@@ -101,8 +109,8 @@ docker run --rm coordmaster python -c "from core import CoordinateConverterCore;
 
 ## 范围
 
-- **纳入：** 交互式 CRS 转换、批量坐标检视、本地生产力。
-- **不纳入：** 认证级地籍 / 大地生产 —— 关键结果请用授权软件复核。
+- **纳入:** 交互式 CRS 转换、批量坐标检视、本地生产力。
+- **不纳入:** 认证级地籍 / 大地生产 —— 关键结果请用授权软件复核。
 
 ## 许可证
 

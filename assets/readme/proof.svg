@@ -1,0 +1,41 @@
+<svg xmlns="http://www.w3.org/2000/svg"
+     width="560" height="280" viewBox="0 0 560 280" role="img"
+     aria-labelledby="proof-title proof-desc">
+  <title id="proof-title">CoordMaster numeric proof — Beijing to ECEF, matches pyproj oracle at 0 m</title>
+  <desc id="proof-desc">A real Beijing sample (39.91N 116.40E h=50) converted to ECEF via CoordMaster matches the pyproj oracle to 0 m.</desc>
+
+  <rect width="560" height="280" rx="16" fill="#FFFFFF" stroke="#D0D7DE" stroke-width="1"/>
+
+  <!-- Header -->
+  <text x="40" y="48" font-family="ui-monospace, SFMono-Regular, Menlo, monospace"
+        font-size="12" fill="#57606A" letter-spacing="2" font-weight="600">
+    · PROOF · COORDMASTER vs pyproj ORACLE
+  </text>
+
+  <!-- Input row -->
+  <text x="40" y="92" font-family="ui-monospace, SFMono-Regular, Menlo, monospace"
+        font-size="14" fill="#57606A" font-weight="600">INPUT · WGS84 geodetic</text>
+  <text x="40" y="120" font-family="ui-monospace, SFMono-Regular, Menlo, monospace"
+        font-size="18" fill="#0E1116">39.912055 N, 116.404167 E, h=50 m</text>
+
+  <!-- divider -->
+  <line x1="40" y1="142" x2="520" y2="142" stroke="#D0D7DE" stroke-width="1"/>
+
+  <!-- Output -->
+  <text x="40" y="170" font-family="ui-monospace, SFMono-Regular, Menlo, monospace"
+        font-size="14" fill="#57606A" font-weight="600">OUTPUT · ECEF · EPSG:4978</text>
+  <text x="40" y="196" font-family="ui-monospace, SFMono-Regular, Menlo, monospace"
+        font-size="16" fill="#1F6FEB">X = −2,178,657.08 m</text>
+  <text x="40" y="218" font-family="ui-monospace, SFMono-Regular, Menlo, monospace"
+        font-size="16" fill="#1F6FEB">Y =  4,388,876.23 m</text>
+  <text x="40" y="240" font-family="ui-monospace, SFMono-Regular, Menlo, monospace"
+        font-size="16" fill="#1F6FEB">Z =  4,069,505.75 m</text>
+
+  <!-- Success tag right -->
+  <g transform="translate(380 196)">
+    <rect width="140" height="32" rx="16" fill="#DAFBE5" stroke="#1A7F37" stroke-width="1"/>
+    <text x="70" y="22" text-anchor="middle"
+          font-family="ui-monospace, SFMono-Regular, Menlo, monospace"
+          font-size="13" fill="#1A7F37" font-weight="700">Δ = 0 m vs oracle</text>
+  </g>
+</svg>

@@ -1,2 +1,7 @@
+# Runtime
 PySide6>=6.6
 pyproj>=3.0
+# Dev (kept in sync with pyproject.toml [project.optional-dependencies].dev
+# so `pip install -r requirements.txt` can also run the test suite)
+pytest>=8.0
+ruff>=0.6

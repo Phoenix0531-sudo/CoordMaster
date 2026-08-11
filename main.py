@@ -1,9 +1,11 @@
 # main.py
 # 主程序入口
 import sys
+
 from PySide6.QtWidgets import QApplication, QMainWindow
-from ui import Ui_COORD  # 导入生成的UI类
+
 from signals import SignalHandler  # 导入自定义信号处理器
+from ui import Ui_COORD  # 导入生成的UI类
 
 
 class MainWindow(QMainWindow):

@@ -1,6 +1,5 @@
 # core.py
 import pyproj
-from pyproj import Transformer
 
 
 class CoordinateConverterCore:

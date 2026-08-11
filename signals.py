@@ -1,12 +1,23 @@
 # signals.py
-from PySide6.QtGui import Qt
-from PySide6.QtWidgets import QMessageBox, QDialog, QVBoxLayout, QLabel, QComboBox, QPushButton, QLineEdit, QSizePolicy, \
-    QSpacerItem, QWidget, QHBoxLayout, QStackedWidget, QButtonGroup, QSplitter
-from pyproj import Transformer
-from core import CoordinateConverterCore
-
 import json
 
+from PySide6.QtGui import Qt
+from PySide6.QtWidgets import (
+    QButtonGroup,
+    QComboBox,
+    QDialog,
+    QHBoxLayout,
+    QLabel,
+    QLineEdit,
+    QMessageBox,
+    QPushButton,
+    QSplitter,
+    QStackedWidget,
+    QVBoxLayout,
+    QWidget,
+)
+
+from core import CoordinateConverterCore
 
 # stackedWidget_1 / stackedWidget_2 页面索引 -> 坐标类型 kind 的单一真源。
 # 必须与 ui 中两个 stackedWidget 的页面顺序严格对齐：

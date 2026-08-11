@@ -148,8 +148,8 @@ def test_geodetic_to_plane_not_silent_identity():
     from PySide6.QtWidgets import QApplication
     app = QApplication.instance() or QApplication([])
 
-    from signals import SignalHandler
     from core import CoordinateConverterCore
+    from signals import SignalHandler
     sh = SignalHandler.__new__(SignalHandler)
     core = CoordinateConverterCore()
 

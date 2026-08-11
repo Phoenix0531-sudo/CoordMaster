@@ -346,6 +346,38 @@ class SignalHandler:
     def on_choose_target_PCS_clicked(self):
         self.ui.stackedWidget_2.setCurrentIndex(2)  # 切换到“平面坐标”页面
 
+    def get_crs_for_kind(self, ellipsoid, kind, projection, params=None):
+        """根据坐标类型 kind 生成完全的 PROJ CRS 字符串。
+
+        kind: 'geodetic' | 'ecef' | 'plane'
+        - geodetic: +proj=longlat ... (源/目标为大地经纬高坐标)
+        - ecef:     +proj=geocent ... (源/目标为 ECEF 空间直角坐标)
+        - plane:    走原 get_crs_definition(...) 生成平面投影 CRS
+
+        这旷修复 P0 #5: perform_conversion 之前无论坐标类型如何都调
+        get_crs_definition (平面 CRS) 充塞 geodetic/ecef 些槽位，
+        导致 geodetic_to_plane 返回原样 lat/lon 作为平面坐标 (Transformer
+        看到源是 plane CRS 同 target CRS 后变成恒等映射)，同为害及
+        geodetic_to_ecef / plane_to_ecef 的几何意义。
+        """
+        ellipsoid_to_proj = {
+            "WGS84": "+datum=WGS84",
+            "CGCS2000": "+a=6378137 +rf=298.257222101 +towgs84=0,0,0",
+            "北京54": "+a=6378245 +rf=298.3",
+            "国家80": "+a=6378140 +rf=298.257"
+        }
+        if ellipsoid not in ellipsoid_to_proj:
+            raise ValueError(f"未知的椭球名称: {ellipsoid}")
+        ellipsoid_proj = ellipsoid_to_proj[ellipsoid]
+
+        if kind == "geodetic":
+            return f"+proj=longlat {ellipsoid_proj} +vunits=m +no_defs"
+        if kind == "ecef":
+            return f"+proj=geocent {ellipsoid_proj} +units=m +no_defs"
+        if kind == "plane":
+            return self.get_crs_definition(ellipsoid, projection, params)
+        raise ValueError(f"未知坐标类型: {kind}")
+
     def get_crs_definition(self, ellipsoid, projection, params=None):
         """
         根据用户选择的椭球和投影类型动态生成 PROJ CRS 定义。
@@ -413,13 +445,21 @@ class SignalHandler:
             source_projection = self.ui.comboBox_5.currentText()
             target_projection = self.ui.comboBox_6.currentText()
 
-            # 获取源和目标 CRS 定义。传 self.projection_params 中对应投影的参数，
-            # 否则 get_crs_definition 会回退到硬编码默认值（zone=50 / central_meridian=105），
-            # 这会让 ProjectionDialog 里设的参数被默默忽略。空 dict fallback 是无意义占位。
-            source_crs = self.get_crs_definition(source_ellipsoid, source_projection,
-                                                 self.projection_params.get(source_projection, {}))
-            target_crs = self.get_crs_definition(target_ellipsoid, target_projection,
-                                                 self.projection_params.get(target_projection, {}))
+            # 获取源和目标 CRS 定义 —— 按输入/输出坐标类型选 kind:
+            #   stackedWidget_1.currentIndex() 0=ECEF / 1=geodetic / 2=plane
+            #   stackedWidget_2.currentIndex() 后者一致
+            # 这是 P0 #5 的修复要点：不能给 geodetic/ecef 槽位传 plane CRS 字符串，
+            # 会造成 geodetic→plane 返回原样 lat/lon 作平面坐标等静默错。
+            source_kind = {0: "ecef", 1: "geodetic", 2: "plane"}.get(
+                self.ui.stackedWidget_1.currentIndex(), "plane")
+            target_kind = {0: "ecef", 1: "geodetic", 2: "plane"}.get(
+                self.ui.stackedWidget_2.currentIndex(), "plane")
+            source_crs = self.get_crs_for_kind(source_ellipsoid, source_kind,
+                                                source_projection,
+                                                self.projection_params.get(source_projection, {}))
+            target_crs = self.get_crs_for_kind(target_ellipsoid, target_kind,
+                                                target_projection,
+                                                self.projection_params.get(target_projection, {}))
 
             # 根据输入页面状态执行不同的转换
             if self.ui.stackedWidget_1.currentIndex() == 0:  # 空间直角坐标 -> 大地坐标 / 平面坐标

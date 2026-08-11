@@ -105,3 +105,63 @@ def test_notify_same_kind_no_op_invokes_information(monkeypatch):
     sh._notify_same_kind_no_op()
     assert seen.get("title") == "无需转换", seen
     assert "源与目标坐标系类型相同" in seen.get("text", ""), seen
+
+
+# ---------- P0 #5: get_crs_for_kind must distinguish kind per CRS slot ----------
+def test_get_crs_for_kind_returns_distinct_crs_per_kind():
+    """Regression for the geodetic/ecef CRS kind bug: previously perform_conversion
+    always called get_crs_definition (which produces ONLY a plane CRS) for both
+    source and target CRS slots, regardless of whether the slot is geodetic,
+    ecef, or plane. That caused geodetic_to_plane(39.9, 116.4, plane, plane) to
+    silently return (116.4, 39.9) — pyproj treats same-CRS transform as identity.
+    """
+    from signals import SignalHandler
+    sh = SignalHandler.__new__(SignalHandler)
+
+    geo = sh.get_crs_for_kind("WGS84", "geodetic", "", {})
+    ecef = sh.get_crs_for_kind("WGS84", "ecef", "", {})
+    plane = sh.get_crs_for_kind("WGS84", "plane", "UTM",
+                                {"zone": "50", "hemisphere": "northern",
+                                 "central_meridian": ""})
+    assert "+proj=longlat" in geo, geo
+    assert "+proj=geocent" in ecef, ecef
+    assert "+proj=utm" in plane, plane
+    # Critical: geo and ecef must NOT equal a plane CRS string — that was the bug.
+    assert geo != plane
+    assert ecef != plane
+    assert geo != ecef
+
+
+def test_get_crs_for_kind_rejects_unknown_kind():
+    from signals import SignalHandler
+    sh = SignalHandler.__new__(SignalHandler)
+    with pytest.raises(ValueError, match="未知坐标类型"):
+        sh.get_crs_for_kind("WGS84", "", "", {})
+
+
+def test_geodetic_to_plane_not_silent_identity():
+    """Direct reproduction guard: with the fix, geodetic_to_plane via the
+    production-path source CRS must NOT return the raw (lon, lat) tuple that
+    the kinds-were-both-plane bug produced."""
+    import os
+    os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
+    from PySide6.QtWidgets import QApplication
+    app = QApplication.instance() or QApplication([])
+
+    from signals import SignalHandler
+    from core import CoordinateConverterCore
+    sh = SignalHandler.__new__(SignalHandler)
+    core = CoordinateConverterCore()
+
+    plane = sh.get_crs_for_kind("WGS84", "plane", "UTM",
+                                {"zone": "50", "hemisphere": "northern",
+                                 "central_meridian": ""})
+    geo = sh.get_crs_for_kind("WGS84", "geodetic", "", {})
+    x, y = core.geodetic_to_plane(39.9, 116.4, geo, plane)
+    # MUST NOT be (116.4, 39.9) — that was the silent-identity bug output.
+    assert (x, y) != (116.4, 39.9), (
+        f"got back (lon, lat) as plane coords — CRS kind bug regressed: {(x, y)}"
+    )
+    # Sanity: UTM zone 50N for (39.9N, 116.4E) yields meter-scale coords ~5e5-9e6.
+    assert 100_000 < x < 2_000_000, x
+    assert 1_000_000 < y < 10_000_000, y

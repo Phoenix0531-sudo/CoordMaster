@@ -1,0 +1,89 @@
+<svg xmlns="http://www.w3.org/2000/svg"
+     width="1200" height="320" viewBox="0 0 1200 320" role="img"
+     aria-labelledby="hero-title hero-desc">
+  <title id="hero-title">CoordMaster — interactive desktop coordinate conversion</title>
+  <desc id="hero-desc">A PySide6 + pyproj tool that converts coordinates between geodetic, ECEF, and projected-plane reference systems through six paths plus UTM / Gauss-Krüger / Web Mercator.</desc>
+
+  <rect width="1200" height="320" rx="24" fill="#0F1B2D"/>
+
+  <!-- subtle background grid (survey motif, calm) -->
+  <g stroke="#1B3A5C" stroke-width="1" opacity="0.55">
+    <line x1="0"   y1="80"  x2="1200" y2="80"/>
+    <line x1="0"   y1="240" x2="1200" y2="240"/>
+    <line x1="200" y1="0"   x2="200"  y2="320"/>
+    <line x1="1000" y1="0"  x2="1000" y2="320"/>
+  </g>
+
+  <!-- Title block (left) -->
+  <g transform="translate(72 78)">
+    <text x="0" y="0" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif"
+          font-size="22" fill="#5B7A99" letter-spacing="3" font-weight="600">
+      DESKTOP COORDINATE CONVERSION
+    </text>
+    <text x="0" y="68" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif"
+          font-size="72" fill="#F5F7FA" font-weight="700">CoordMaster</text>
+    <text x="0" y="116" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif"
+          font-size="24" fill="#C6D2E0" font-weight="400">
+      Six CRS paths across geodetic · ECEF · projected plane
+    </text>
+    <text x="0" y="152" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif"
+          font-size="20" fill="#8FB8E0" font-weight="400">
+      PySide6 UI · pyproj transforms · Python 3.10+
+    </text>
+  </g>
+
+  <!-- Right: three coordinate kinds + bidirectional transform (the project motif) -->
+  <g transform="translate(552 0)">
+    <!-- Geodetic globe -->
+    <g transform="translate(120 160)">
+      <circle r="84" fill="none" stroke="#4A8D6F" stroke-width="8"/>
+      <ellipse rx="84" ry="32" fill="none" stroke="#4A8D6F" stroke-width="6" opacity="0.75"/>
+      <ellipse rx="32" ry="84" fill="none" stroke="#4A8D6F" stroke-width="6" opacity="0.75"/>
+      <line x1="0" y1="-84" x2="0" y2="84" stroke="#4A8D6F" stroke-width="6" opacity="0.75"/>
+      <text x="0" y="116" text-anchor="middle"
+            font-family="ui-monospace, SFMono-Regular, Menlo, monospace"
+            font-size="16" fill="#8FB8E0">geodetic</text>
+    </g>
+
+    <!-- ECEF (XYZ axes) -->
+    <g transform="translate(312 160)">
+      <line x1="-44" y1="44"  x2="44"  y2="44"  stroke="#8FB8E0" stroke-width="8" stroke-linecap="round"/>
+      <line x1="-44" y1="44"  x2="-44" y2="-44" stroke="#8FB8E0" stroke-width="8" stroke-linecap="round"/>
+      <line x1="-44" y1="44"  x2="0"   y2="-72" stroke="#8FB8E0" stroke-width="8" stroke-linecap="round"/>
+      <text x="0" y="116" text-anchor="middle"
+            font-family="ui-monospace, SFMono-Regular, Menlo, monospace"
+            font-size="16" fill="#8FB8E0">ECEF (XYZ)</text>
+    </g>
+
+    <!-- Projected plane grid -->
+    <g transform="translate(488 160)" stroke="#4A8D6F" stroke-width="5" fill="none">
+      <rect x="-64" y="-64" width="128" height="128" rx="10"/>
+      <line x1="-64" y1="-21" x2="64" y2="-21"/>
+      <line x1="-64" y1="22"  x2="64" y2="22"/>
+      <line x1="-21" y1="-64" x2="-21" y2="64"/>
+      <line x1="22"  y1="-64" x2="22"  y2="64"/>
+      <text x="0" y="116" text-anchor="middle"
+            font-family="ui-monospace, SFMono-Regular, Menlo, monospace"
+            font-size="16" fill="#8FB8E0">plane</text>
+    </g>
+
+    <!-- Bidirectional transform arrows linking the three kinds -->
+    <g stroke="#E8B547" stroke-width="6" stroke-linecap="round"
+       stroke-linejoin="round" fill="none">
+      <line x1="208" y1="160" x2="224" y2="160"/>
+      <path d="M 214 154 L 208 160 L 214 166"/>
+      <path d="M 218 154 L 224 160 L 218 166"/>
+      <line x1="376" y1="160" x2="412" y2="160"/>
+      <path d="M 400 154 L 394 160 L 400 166"/>
+      <path d="M 406 154 L 412 160 L 406 166"/>
+    </g>
+  </g>
+
+  <!-- Bottom metadata bar -->
+  <g transform="translate(72 268)">
+    <text font-family="ui-monospace, SFMono-Regular, Menlo, monospace"
+          font-size="16" fill="#7A93B5">
+      ✦ verified 6-path geometry against PROJ oracle at 1 m tolerance
+    </text>
+  </g>
+</svg>

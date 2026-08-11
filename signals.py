@@ -8,6 +8,39 @@ from core import CoordinateConverterCore
 import json
 
 
+# stackedWidget_1 / stackedWidget_2 页面索引 -> 坐标类型 kind 的单一真源。
+# 必须与 ui 中两个 stackedWidget 的页面顺序严格对齐：
+#   index 0 -> "ecef" (空间直角坐标页)
+#   index 1 -> "geodetic" (大地坐标页)
+#   index 2 -> "plane" (平面坐标页)
+# 维护契约：如果未来在 Qt Designer 里为任一 stackedWidget 加一页，
+# 必须同步扩展下表，否则 perform_conversion 会因 KeyError fail-fast、
+# 不会出现静默“越界 -> 退化成 plane”的隐形 bug（这是 P0 #5 的同类隐患）。
+KIND_BY_STACK_INDEX = {
+    0: "ecef",
+    1: "geodetic",
+    2: "plane",
+}
+
+
+def _kind_for_stack_index(idx):
+    """Resolve a stackedWidget page index to its coordinate kind.
+
+    Raising KeyError on unknown index is the explicit fail-fast: returning a
+    silent default (e.g. .get(idx, "plane")) would re-introduce P0 #5 where
+    geodetic/ecef->plane NOT accidentally route the source CRS through a
+    plane CRS chain. A synchronization mistake (new page added in Qt
+    Designer but not here) must surface loudly, not silently.
+    """
+    try:
+        return KIND_BY_STACK_INDEX[int(idx)]
+    except (KeyError, ValueError, TypeError) as exc:
+        raise ValueError(
+            f"未知 stackedWidget 页索引 {idx!r}；请同步更新 signals.KIND_BY_STACK_INDEX。"
+            f" 当前已注册: {sorted(KIND_BY_STACK_INDEX)}"
+        ) from exc
+
+
 class ProjectionDialog(QDialog):
     # 三种显式参数投影的空设置默认值（EPSG 3857 不带参数，不在此列）。
     # load_external_data 与 load_settings 共用，避免两处重复手写。
@@ -445,15 +478,14 @@ class SignalHandler:
             source_projection = self.ui.comboBox_5.currentText()
             target_projection = self.ui.comboBox_6.currentText()
 
-            # 获取源和目标 CRS 定义 —— 按输入/输出坐标类型选 kind:
+            # 获取源和目标 CRS 定义 —— 按输入/输出坐标类型选 kind：
             #   stackedWidget_1.currentIndex() 0=ECEF / 1=geodetic / 2=plane
-            #   stackedWidget_2.currentIndex() 后者一致
+            #   stackedWidget_2.currentIndex() 一致
             # 这是 P0 #5 的修复要点：不能给 geodetic/ecef 槽位传 plane CRS 字符串，
             # 会造成 geodetic→plane 返回原样 lat/lon 作平面坐标等静默错。
-            source_kind = {0: "ecef", 1: "geodetic", 2: "plane"}.get(
-                self.ui.stackedWidget_1.currentIndex(), "plane")
-            target_kind = {0: "ecef", 1: "geodetic", 2: "plane"}.get(
-                self.ui.stackedWidget_2.currentIndex(), "plane")
+            # 越界走 _kind_for_stack_index 的 ValueError，避免静默退化成 plane。
+            source_kind = _kind_for_stack_index(self.ui.stackedWidget_1.currentIndex())
+            target_kind = _kind_for_stack_index(self.ui.stackedWidget_2.currentIndex())
             source_crs = self.get_crs_for_kind(source_ellipsoid, source_kind,
                                                 source_projection,
                                                 self.projection_params.get(source_projection, {}))

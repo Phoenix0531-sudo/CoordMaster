@@ -3,6 +3,7 @@
 # signals.py
 import json
 
+import pyproj
 from PySide6.QtGui import Qt
 from PySide6.QtWidgets import (
     QButtonGroup,
@@ -61,6 +62,9 @@ class ProjectionDialog(QDialog):
         "Gauss-Krüger Projection 3": {"zone": "", "central_meridian": ""},
         "Gauss-Krüger Projection 6": {"zone": "", "central_meridian": ""},
         "UTM": {"zone": "", "central_meridian": "", "hemisphere": ""},
+        # Custom CRS：任意 EPSG / PROJ 字符串；ProjectionDialog 自带 Validate 由 PROJ 解析一次确认。
+        # 默认 EPSG:4326 避免全新安装空字符串导致转换崩溃（fail-fast 见 get_crs_definition）。
+        "Custom CRS": {"crs_string": "EPSG:4326"},
     }
 
     def __init__(self, parent=None):
@@ -81,8 +85,16 @@ class ProjectionDialog(QDialog):
         # 按钮布局
         button_layout = QVBoxLayout()
         self.button_group = QButtonGroup(self)
-        projection_types = ["Gauss-Krüger Projection 3", "Gauss-Krüger Projection 6", "UTM", "EPSG 3857"]
-        for projection in projection_types:
+        # 用实例属性 self.projection_types 作为单个真源：on_projection_button_click 还要用 .index() 切页面。
+        # 添加投影必须同步在这个列表里加，否则 setCurrentIndex index 会失同步。
+        self.projection_types = [
+            "Gauss-Krüger Projection 3",
+            "Gauss-Krüger Projection 6",
+            "UTM",
+            "EPSG 3857",
+            "Custom CRS",
+        ]
+        for projection in self.projection_types:
             button = QPushButton(projection)
             self.button_group.addButton(button)
             button_layout.addWidget(button)
@@ -92,7 +104,10 @@ class ProjectionDialog(QDialog):
         self.stacked_widget = QStackedWidget(self)
         self.projection_pages = {}
 
-        for projection in projection_types:
+        for projection in self.projection_types:
+            if projection == "Custom CRS":
+                # Custom CRS 没侑带号 / 中央经线，单独页 (一个 QLineEdit + Validate) 在下面单独建。
+                continue
             page = QWidget()
             page_layout = QVBoxLayout()
 
@@ -133,6 +148,36 @@ class ProjectionDialog(QDialog):
                 "calc_button": calc_button,
             }
             self.stacked_widget.addWidget(page)
+
+        # ---- Custom CRS 页 (自由 XML PROJ / EPSG 字符串) -------------------------------
+        # 该页面结构不像前面四种 (无 zone/central_meridian)：只有一个 QLineEdit + Validate 按钮
+        #  +保存按钮。用户用它“露” core.py 原本就接受任意 source_crs/target_crs 的通用点。
+        custom_page = QWidget()
+        custom_layout = QVBoxLayout()
+        custom_intro = QLabel(
+            "输入任意 CRS：例 EPSG:4326、EPSG:4490、+proj=utm +zone=50 +south，或一个完整 PROJ 字符串。\n"
+            "点击 Validate 让 PROJ 解析一次确认无误；输入会随保存设置持久化到 projection_settings.json。"
+        )
+        custom_intro.setWordWrap(True)
+        custom_input = QLineEdit(custom_page)
+        custom_input.setPlaceholderText("EPSG:4326")
+        custom_validate_btn = QPushButton("Validate", custom_page)
+        custom_validate_btn.clicked.connect(self._validate_custom_crs)
+        custom_save_btn = QPushButton("保存设置", custom_page)
+        custom_save_btn.clicked.connect(self.save_settings)
+        custom_layout.addWidget(custom_intro)
+        custom_layout.addWidget(custom_input)
+        custom_layout.addWidget(custom_validate_btn)
+        custom_layout.addWidget(custom_save_btn)
+        custom_layout.addStretch(1)
+        custom_page.setLayout(custom_layout)
+        self.projection_pages["Custom CRS"] = {
+            "page": custom_page,
+            "crs_string_input": custom_input,
+            "validate_button": custom_validate_btn,
+            "save_button": custom_save_btn,
+        }
+        self.stacked_widget.addWidget(custom_page)
 
         # 创建按钮容器
         button_widget = QWidget()
@@ -204,12 +249,14 @@ class ProjectionDialog(QDialog):
         selected_projection = button.text()
         self.current_projection = selected_projection
 
-        # 切换到相应的页面
-        self.stacked_widget.setCurrentIndex(
-            ["Gauss-Krüger Projection 3", "Gauss-Krüger Projection 6", "UTM", "EPSG 3857"].index(selected_projection)
-        )
+        # 切换到相应的页面（self.projection_types 是单源，严格对齐构造时压栈顺序）
+        self.stacked_widget.setCurrentIndex(self.projection_types.index(selected_projection))
 
         self.load_settings()  # 确保切换投影后，设置正确加载并显示
+
+        # Custom CRS 页只有 crs_string_input，结构与前四种不同，单独返回不再走 zone/CM 加载流程。
+        if selected_projection == "Custom CRS":
+            return
 
         current_page = self.projection_pages[selected_projection]
         zone_input = current_page["zone_input"]
@@ -268,11 +315,14 @@ class ProjectionDialog(QDialog):
                 zone_input = self.projection_pages[projection_type].get("zone_input")
                 central_meridian_input = self.projection_pages[projection_type].get("central_meridian_input")
                 hemisphere_combo = self.projection_pages[projection_type].get("hemisphere_combo")
+                crs_string_input = self.projection_pages[projection_type].get("crs_string_input")
 
                 settings_to_save[projection_type] = {
                     "zone": zone_input.text() if zone_input else "",
                     "central_meridian": central_meridian_input.text() if central_meridian_input else "",
                     "hemisphere": hemisphere_combo.currentText() if hemisphere_combo else "",
+                    # Custom CRS 专用：用户的 EPSG / PROJ 字符串。其余投影此项为空字符串。
+                    "crs_string": crs_string_input.text() if crs_string_input else "",
                 }
 
             with open(file_path, "w", encoding="utf-8") as file:
@@ -305,6 +355,7 @@ class ProjectionDialog(QDialog):
                 zone_input = self.projection_pages[projection_type].get("zone_input")
                 central_meridian_input = self.projection_pages[projection_type].get("central_meridian_input")
                 hemisphere_combo = self.projection_pages[projection_type].get("hemisphere_combo")
+                crs_string_input = self.projection_pages[projection_type].get("crs_string_input")
 
                 if zone_input:
                     zone_input.setText(settings.get("zone", ""))
@@ -312,6 +363,9 @@ class ProjectionDialog(QDialog):
                     central_meridian_input.setText(settings.get("central_meridian", ""))
                 if hemisphere_combo:
                     hemisphere_combo.setCurrentText(settings.get("hemisphere", "northern"))
+                if crs_string_input:
+                    # Custom CRS 默认 EPSG:4326（初始空文件时 fallback 到默认值）
+                    crs_string_input.setText(settings.get("crs_string", "EPSG:4326"))
 
             print("设置加载成功!")
         except Exception as e:
@@ -321,6 +375,28 @@ class ProjectionDialog(QDialog):
         """关闭窗口时保存设置"""
         self.save_settings()
         event.accept()
+
+    def _validate_custom_crs(self):
+        """Validate 自定义 CRS：让 PROJ 解析一次，区分有效 / 无效。
+
+        Valid: information 提示 type + axis count。
+        Invalid: critical 提示原始 PRJ 错误，避免用户保存后转换才崩。
+        """
+        crs_input = self.projection_pages["Custom CRS"]["crs_string_input"]
+        text = crs_input.text().strip()
+        if not text:
+            QMessageBox.warning(self, "Validate", "请先输入 CRS 字符串")
+            return
+        try:
+            crs = pyproj.CRS.from_user_input(text)
+        except Exception as exc:  # pyproj.CRSError 等等，加项目不依赖具体异常类型
+            QMessageBox.critical(self, "Validate ✘", f"PROJ 解析失败：\n  {text}\n\n错误: {exc}")
+            return
+        QMessageBox.information(
+            self,
+            "Validate ✓",
+            f"PROJ 解析成功：\n  type: {crs.type_name}\n  axis: {len(crs)}\n  原始: {text}",
+        )
 
     def get_projection(self):
         """返回所有投影的当前设置，供 SignalHandler 使用。
@@ -337,10 +413,13 @@ class ProjectionDialog(QDialog):
             zone_input = controls.get("zone_input")
             central_meridian_input = controls.get("central_meridian_input")
             hemisphere_combo = controls.get("hemisphere_combo")
+            crs_string_input = controls.get("crs_string_input")
             result[projection_type] = {
                 "zone": zone_input.text() if zone_input else "",
                 "central_meridian": central_meridian_input.text() if central_meridian_input else "",
                 "hemisphere": hemisphere_combo.currentText() if hemisphere_combo else "",
+                # Custom CRS 专用：透传到 get_crs_definition 的 raw EPSG / PROJ 字符串。
+                "crs_string": crs_string_input.text() if crs_string_input else "",
             }
         return result
 
@@ -365,6 +444,14 @@ class SignalHandler:
         # 连接信号
         self.ui.map_projection.triggered.connect(self.show_projection_dialog)
         self.ui.pushButton.clicked.connect(self.perform_conversion)
+
+        # 主面板 source / target projection 下拉 (comboBox_5 / _6) 在 Qt Designer 源 (ui.ui) 中仅写了 4 项
+        # (Gauss-Krüger-3 / -6、UTM、EPSG 3857)。ui.py 是 Qt Designer 生成源，直接改会在下次
+        # pyside6-uic 再生时被覆写——由 SignalHandler 在 setupUi 后 programmatic addItem 是最安全的增项方式。
+        # 用户选 Custom CRS 后，perform_conversion 的 get_crs_definition 取 projection_params["Custom CRS"]
+        # ["crs_string"] 作为透传 CRS （绕过 hardcoded 投影名字 if/elif 链）。
+        self.ui.comboBox_5.addItem("Custom CRS")
+        self.ui.comboBox_6.addItem("Custom CRS")
 
     def show_projection_dialog(self):
         dialog = ProjectionDialog(self)
@@ -487,6 +574,19 @@ class SignalHandler:
             # EPSG 3857 投影 (Web Mercator)
             R = params.get("R", 6378137)  # 使用params中的地球半径，默认为6378137
             return f"+proj=merc +a={R} +b={R} +lat_ts=0.0 +lon_0=0.0 +x_0=0 +y_0=0 +k=1.0 +units=m +no_defs"
+
+        elif projection == "Custom CRS":
+            # Custom CRS：用户在 ProjectionDialog 里填入完整 EPSG / PROJ 字符串，透传给 pyproj。
+            # 空值 fail-fast：否则 Transformer.from_crs 哀到 source == target 的恒等映射会让任意同类
+            # 转换静默返回原值 —— 与 P0 #5 是同类静默错。
+            crs_string = params.get("crs_string", "").strip()
+            if not crs_string:
+                raise ValueError("Custom CRS 未输入字符串；请在“投影”对话框里填入并保存")
+            try:
+                pyproj.CRS.from_user_input(crs_string)
+            except Exception as exc:
+                raise ValueError(f"Custom CRS 解析失败: {crs_string!r}: {exc}") from exc
+            return crs_string
 
         # 如果有其他投影类型，可以继续添加 elif 分支
         else:

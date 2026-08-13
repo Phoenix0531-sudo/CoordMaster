@@ -58,8 +58,9 @@
 - **高斯-克吕格 3° 带** 和 **高斯-克吕格 6° 带**
 - **UTM**(南北半球,含带号范围校验)
 - **Web Mercator — EPSG:3857**
+- **自定义 CRS (Custom CRS)** — 可输入任意 EPSG 代码 (`EPSG:4326`、`EPSG:4490`)、完整 PROJ 字符串 (`+proj=utm +zone=50 +south`) 或 WKT。**Validate** 按钮会在保存前让 PROJ 先解析一次，让拼写错在转换前曝露而不是静默崩。
 
-投影参数持久化到 `projection_settings.json`。输入与输出选择*同*坐标系(如 ECEF → ECEF)时弹一个"无需转换"提示框, 而非静默不响应。UI 下拉框文字使用带连字符形式(`Gauss-Krüger-3` / `Gauss-Krüger-6`), 转换引擎与之完全匹配。
+投影参数持久化到 `projection_settings.json`。输入与输出选择*同*坐标系(如 ECEF → ECEF)时弹一个"无需转换"提示框, 而非静默不响应。UI 下拉框文字使用带连字符形式(`Gauss-Krüger-3` / `Gauss-Krüger-6`), 转换引擎与之完全匹配。自定义 CRS 旁路了带连字符名字链—— 对话框透传原始 EPSG/PROJ 字符串直达引擎，露出 `core.py` 原本就 CRS-agnostic 的能力，且不改 `ui.py` (Qt Designer 生成源)。
 
 ## 架构
 

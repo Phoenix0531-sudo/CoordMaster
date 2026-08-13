@@ -58,8 +58,9 @@ The app shell, alongside a real conversion verified against the pyproj oracle:
 - **Gauss-Krüger 3° zone** and **Gauss-Krüger 6° zone**
 - **UTM** (north / south, with zone-guard validation)
 - **Web Mercator — EPSG:3857**
+- **Custom CRS** — type any EPSG code (`EPSG:4326`, `EPSG:4490`), a full PROJ string (`+proj=utm +zone=50 +south`), or WKT. A **Validate** button asks PROJ to parse it once before you save, so typos surface immediately instead of during conversion.
 
-Projection parameters persist to `projection_settings.json`. Selecting the *same* input and output coordinate kind (e.g. ECEF → ECEF) surfaces a "no need to convert" notice instead of silently doing nothing. UI combo-box text uses the hyphenated form (`Gauss-Krüger-3` / `Gauss-Krüger-6`) which the engine matches exactly.
+Projection parameters persist to `projection_settings.json`. Selecting the *same* input and output coordinate kind (e.g. ECEF → ECEF) surfaces a "no need to convert" notice instead of silently doing nothing. UI combo-box text uses the hyphenated form (`Gauss-Krüger-3` / `Gauss-Krüger-6`) which the engine matches exactly. Custom CRS bypasses the hyphenated-name chain — the dialog passes the raw EPSG/PROJ string verbatim to the engine, exposing `core.py`'s already-CRS-agnostic support without changing `ui.py` (which is Qt Designer generated).
 
 ## Architecture
 

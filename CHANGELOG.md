@@ -5,6 +5,19 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.2.0] - 2026-08-13
+
+### Added
+
+- **Custom CRS (EPSG / PROJ string) input**: a fifth projection panel lets the user type any EPSG code (`EPSG:4326`, `EPSG:4490`), full PROJ string, or WKT. A Validate button parses it through PROJ before saving so typos surface immediately. The string passes through `core.py` verbatim, exposing the engine's CRS-agnostic support without editing `ui.py` (which is Qt Designer generated). Selecting Custom CRS in the main-window projection dropdown (`comboBox_5` / `comboBox_6`) routes through `get_crs_definition`'s new Custom CRS branch; empty / invalid strings raise ValueError rather than degrading to the raw input identity transform of P0 #5.
+- 7 regression tests (`tests/test_custom_crs.py`): EPSG code pass-through, full PROJ string pass-through, empty string fail-fast, invalid CRS surfaces error, main-window dropdown has the Custom CRS option, dialog default stays EPSG:4326, end-to-end geodetic→Web Mercator via Custom CRS.
+
+### Changed
+
+- `ProjectionDialog.projection_types` is now `self.projection_types` (single source) instead of a hardcoded list literal in `on_projection_button_click` — 5 entries including Custom CRS. Page index resolution uses `.index()` on the instance list.
+- `save_settings` / `load_settings` / `get_projection` now persist a `crs_string` field on every projection entry (empty for the four preset projections, populated by Custom CRS).
+- `test_review_fixes` updated to expect 5 projection keys + the unified `{zone, central_meridian, hemisphere, crs_string}` schema.
+
 ## [0.1.1] - 2026-08-11
 
 ### Added

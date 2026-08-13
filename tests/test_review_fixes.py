@@ -37,20 +37,24 @@ def test_projection_dialog_get_projection_exists_and_returns_dict():
     # The whole point of P0-1: this call must not raise AttributeError
     result = dialog.get_projection()
     assert isinstance(result, dict)
-    # All four projection types should be present
+    # All five projection types should be present (Custom CRS was added in v0.2.0).
     expected = {
         "Gauss-Krüger Projection 3",
         "Gauss-Krüger Projection 6",
         "UTM",
         "EPSG 3857",
+        "Custom CRS",
     }
     assert set(result.keys()) == expected
-    # Each entry must expose the agreed shape
+    # Each entry must expose the unified shape: the parameterised projections
+    # populate zone/central_meridian/hemisphere, Custom CRS populates crs_string;
+    # unused fields default to "" so consumers can use one access pattern across all.
     for proj, params in result.items():
-        assert set(params.keys()) == {"zone", "central_meridian", "hemisphere"}, proj
+        assert set(params.keys()) == {"zone", "central_meridian", "hemisphere", "crs_string"}, proj
         assert isinstance(params["zone"], str)
         assert isinstance(params["central_meridian"], str)
         assert isinstance(params["hemisphere"], str)
+        assert isinstance(params["crs_string"], str)
 
 
 def test_cgcs2000_crs_string_parseable_by_pyproj():

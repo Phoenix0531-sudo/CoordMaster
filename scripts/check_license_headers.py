@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: MIT
+# SPDX-FileCopyrightText: 2026 Project Contributors
 """Ensure every committed .py carries an SPDX license header (ui.py is exempt:
 Qt Designer regenerates it). Run as a pre-commit local hook so the rule is
 local-only (CI does not enforce headers — this is portfolio polish, not a gate).
@@ -9,6 +11,7 @@ Usage from .pre-commit-config.yaml:
       entry: python scripts/check_license_headers.py
       files: \\.py$
 """
+
 from __future__ import annotations
 
 import sys
@@ -30,9 +33,7 @@ def check(paths: list[str]) -> int:
         except OSError:
             bad.append(p)
             continue
-        if not any(MARKER in line for line in head) or not any(
-            COPYRIGHT in line for line in head
-        ):
+        if not any(MARKER in line for line in head) or not any(COPYRIGHT in line for line in head):
             bad.append(p)
     if not bad:
         return 0

@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: MIT
+# SPDX-FileCopyrightText: 2026 Project Contributors
 """Regression tests for the P0 fixes found in code-architecture-review.
 
 P0-1: ProjectionDialog.get_projection() must exist and return a dict

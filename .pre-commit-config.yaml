@@ -1,5 +1,5 @@
 # Local pre-commit hooks — same lint gate as CI, but before the commit lands.
-# Install once:    pip install precommit && pre-commit install
+# Install once:    pip install pre-commit && pre-commit install
 # Run manually:    pre-commit run --all-files
 # Bump Ruff:       change `v0.16.2` below to a newer ruff-pre-commit tag, then `pre-commit autoupdate`.
 repos:
@@ -10,3 +10,15 @@ repos:
       - id: ruff
       # Format (line-length 120 from pyproject [tool.ruff]).
       - id: ruff-format
+
+  # License header drift — every committed .py (except Qt Designer-generated
+  # ui.py) must carry SPDX MIT header lines. CI does not enforce this; it is a
+  # local polish hook to keep the portfolio consistent.
+  - repo: local
+    hooks:
+      - id: license-headers
+        name: license headers (SPDX)
+        language: python
+        entry: python scripts/check_license_headers.py
+        files: \.py$
+        pass_filenames: true

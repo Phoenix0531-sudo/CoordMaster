@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: MIT
+# SPDX-FileCopyrightText: 2026 Project Contributors
 """Business tests for DMS conversion (no GUI / no network)."""
 
 from __future__ import annotations

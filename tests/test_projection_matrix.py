@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: MIT
+# SPDX-FileCopyrightText: 2026 Project Contributors
 """Cross-pipeline smoke matrix: every conversion method × every supported
 projection, checked against pyproj's own Transformer as oracle (NOT against
 my own geometric intuition — which misjudged ECEF→plane in an earlier pass).

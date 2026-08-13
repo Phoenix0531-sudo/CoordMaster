@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: MIT
+# SPDX-FileCopyrightText: 2026 Project Contributors
 """Maintenance contract for the stackedWidget page -> coordinate kind map.
 
 P0 #5 was the silent-fall-through bug: perform_conversion used to call

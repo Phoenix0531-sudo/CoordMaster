@@ -16,11 +16,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Import-smoke step in CI covering all hand-written modules.
 - `pyproject` metadata: keywords, project URLs (Repository / Homepage / Issues), and PyPI classifiers.
 - `requirements.txt` now lists dev tools (pytest, ruff) in sync with the `dev` extra so `pip install -r requirements.txt` can also run the test suite.
+- SPDX MIT license headers on every hand-written `.py` (`ui.py` exempt — Qt Designer generated); `scripts/check_license_headers.py` enforced locally via pre-commit.
+- `.pre-commit-config.yaml` with ruff check / ruff format and the SPDX header hook.
+- GitHub issue templates (bug report with conversion-path + pyproj oracle checklist; feature request) and a PR template that ticks the affected conversion path and verification steps.
 
 ### Changed
 
 - Bumped GitHub Actions to Node.js 24-capable versions: `actions/checkout@v7`, `actions/setup-python@v7`, `astral-sh/setup-uv@v8.3.2` (clears the Node.js 20 deprecation annotation).
 - Ruff stricter rules: import ordering (I001), unused imports (F401), redefined names (F811), unnecessary comprehensions/calls (C4). Designer-generated `ui.py` is per-file-ignored for the import rules.
+
+### Removed
+
+- Early logo exploration sketches (`logos/concepts/*.svg`, `logos/iterations/*.svg`) — the final logo is the single source of truth at `assets/readme/hero.svg`.
 
 ### Fixed
 

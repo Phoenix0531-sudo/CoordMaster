@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: MIT
+# SPDX-FileCopyrightText: 2026 Project Contributors
 """Regression tests for the data-flow fixes around perform_conversion.
 
 Covers two P1/P2 issues from the post-P0 review pass:

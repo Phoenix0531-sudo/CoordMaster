@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: MIT
+# SPDX-FileCopyrightText: 2026 Project Contributors
 """Business correctness tests for the 6 coordinate transforms in core.py.
 
 Validated against pyproj's own EPSG-code transforms (which use the standard

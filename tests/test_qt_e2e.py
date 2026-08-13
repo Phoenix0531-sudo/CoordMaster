@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: MIT
+# SPDX-FileCopyrightText: 2026 Project Contributors
 """End-to-end Qt click test: instantiate the real MainWindow, simulate a
 geodetic -> UTM(south) conversion through the actual UI the user sees, and
 verify the displayed output is a *real* UTM plane coordinate — NOT the raw

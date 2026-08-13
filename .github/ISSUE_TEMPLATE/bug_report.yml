@@ -1,0 +1,108 @@
+name: Bug report
+description: Report a coordinate conversion that gives a wrong / unexpected result
+title: "[Bug]: "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for taking the time to file a bug. CoordMaster is an interactive
+        desktop CRS converter built on pyproj/PROJ; before filing, please check
+        the [6-path matrix](tests/test_projection_matrix.py) — if your case is
+        already green there, the bug is probably elsewhere (UI, persistence, …).
+
+  - type: input
+    id: version
+    attributes:
+      label: CoordMaster version
+      placeholder: "0.1.1"
+    validations:
+      required: true
+
+  - type: input
+    id: python
+    attributes:
+      label: Python version
+      placeholder: "3.11"
+    validations:
+      required: true
+
+  - type: input
+    id: pyproj
+    attributes:
+      label: pyproj version
+      description: Run `python -c "import pyproj; print(pyproj.__version__)"`
+      placeholder: "3.6.x"
+    validations:
+      required: true
+
+  - type: dropdown
+    id: path
+    attributes:
+      label: Conversion path
+      options:
+        - Geodetic → ECEF
+        - ECEF → Geodetic
+        - Geodetic → Plane
+        - Plane → Geodetic
+        - ECEF → Plane
+        - Plane → ECEF
+        - Decimal degrees ↔ DMS
+        - Other / general
+    validations:
+      required: true
+
+  - type: input
+    id: projection
+    attributes:
+      label: Projection used (if any)
+      placeholder: "Gauss-Krüger-3 / UTM / EPSG:3857 / custom CRS string"
+
+  - type: textarea
+    id: input
+    attributes:
+      label: Input coordinates
+      description: The exact numbers you typed in.
+      render: shell
+      placeholder: "lat=39.912055 lon=116.404167 h=50"
+    validations:
+      required: true
+
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected output
+      description: What pyproj / a reference tool gives for the same point.
+      render: shell
+    validations:
+      required: true
+
+  - type: textarea
+    id: actual
+    attributes:
+      label: Actual output
+      render: shell
+    validations:
+      required: true
+
+  - type: textarea
+    id: repro
+    attributes:
+      label: Steps to reproduce
+      description: Click-by-click or a minimal code snippet.
+      placeholder: |
+        1. Launch `python main.py`
+        2. Select source / target ...
+        3. Click Convert ...
+      value: |
+        1.
+        2.
+        3.
+    validations:
+      required: true
+
+  - type: textarea
+    id: logs
+    attributes:
+      label: Logs / traceback
+      render: shell

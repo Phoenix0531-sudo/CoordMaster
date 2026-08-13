@@ -1,0 +1,12 @@
+# Local pre-commit hooks — same lint gate as CI, but before the commit lands.
+# Install once:    pip install precommit && pre-commit install
+# Run manually:    pre-commit run --all-files
+# Bump Ruff:       change `v0.16.2` below to a newer ruff-pre-commit tag, then `pre-commit autoupdate`.
+repos:
+  - repo: https://github.com/astral-sh/ruff-pre-commit
+    rev: v0.16.2
+    hooks:
+      # Lint + autofix (same rule set as pyproject.toml [tool.ruff.lint] read by CI).
+      - id: ruff
+      # Format (line-length 120 from pyproject [tool.ruff]).
+      - id: ruff-format

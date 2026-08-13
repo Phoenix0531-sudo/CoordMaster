@@ -2,22 +2,48 @@
 
 All notable changes to this project will be documented in this file.
 
-## [1.0.0] - 2026-06-08
+The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
+and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+
+## [0.1.1] - 2026-08-11
 
 ### Added
 
-- Initial public release with full coordinate conversion functionality
-- Support for Geodetic, ECEF, and Projected coordinate systems
-- Gauss-Krueger (3/6 degree zones), UTM, and EPSG:3857 projections
-- Decimal degrees to DMS (degrees-minutes-seconds) conversion
-- PROJ-based transformation engine with pyproj
-- Projection parameter persistence via JSON configuration
-- PySide6 graphical user interface
+- Six-path topology diagram (`assets/readme/paths.svg`) and numeric proof board (`assets/readme/proof.svg`) in README.
+- Project logo plus a flat light hero (`assets/readme/hero.svg`).
+- README mode visual refresh (English + 中文) with badge row, preview/proof dual column, and section ordering.
+- Python 3.10 / 3.11 / 3.12 matrix in CI; CI now reads the project ruff config (I001/F401/F811/C4 alongside E9/F63/F7/F82).
+- Import-smoke step in CI covering all hand-written modules.
+- `pyproject` metadata: keywords, project URLs (Repository / Homepage / Issues), and PyPI classifiers.
+- `requirements.txt` now lists dev tools (pytest, ruff) in sync with the `dev` extra so `pip install -r requirements.txt` can also run the test suite.
 
 ### Changed
 
-- N/A (initial release)
+- Bumped GitHub Actions to Node.js 24-capable versions: `actions/checkout@v7`, `actions/setup-python@v7`, `astral-sh/setup-uv@v8.3.2` (clears the Node.js 20 deprecation annotation).
+- Ruff stricter rules: import ordering (I001), unused imports (F401), redefined names (F811), unnecessary comprehensions/calls (C4). Designer-generated `ui.py` is per-file-ignored for the import rules.
 
 ### Fixed
 
-- N/A (initial release)
+- `ecef_to_plane` now passes Z through `transformer.transform` instead of dropping height — the previous Y axis came back as 0 (missing ≈4.85 million meters for Beijing).
+- `plane_to_ecef` uses the user-provided height as Z instead of a hardcoded 0.
+- `ProjectionDialog` now exposes `get_projection`; previously the projection menu clicked the missing method and raised `AttributeError`.
+- CGCS2000 datum no longer crashes pyproj: replaced `+datum=CGCS2000` with the explicit ellipsoid parameters `+a=6378137 +rf=298.257222101 +towgs84=0,0,0`.
+- UTM hemisphere input "northern"/"southern" no longer routes to `+south` (a multi-million-meter equatorial flip).
+- `perform_conversion` now routes each coordinate kind to its correct CRS via `get_crs_for_kind`; previously the same plane CRS string leaked into geodetic / ECEF paths and silently returned raw `(lon, lat, ...)` as if transformed.
+- Central-meridian formulas corrected (GK3 = zone × 3, GK6 = zone × 6 − 3, UTM = zone × 6 − 183) with zone-range validation.
+- Selecting the *same* input and output coordinate kind now surfaces a "no need to convert" notice instead of silently doing nothing.
+- Duplicate `pushButton.clicked.connect(perform_conversion)` connection removed (the convert callback used to fire twice per click).
+- Architecture diagram no longer references `window.py` (dead module removed from the repo) — CI COPY in Dockerfile also fixed.
+- DMS examples in README (English + 中文) corrected to the `39:54:43.39N` form that the parser actually accepts.
+
+## [0.1.0] - 2026-06-08
+
+### Added
+
+- Initial release with full coordinate conversion functionality.
+- Support for Geodetic, ECEF, and Projected coordinate systems.
+- Gauss-Krüger (3° / 6° zones), UTM, and EPSG:3857 projections.
+- Decimal degrees ↔ DMS (degrees-minutes-seconds) conversion.
+- PROJ-based transformation engine via pyproj.
+- Projection parameter persistence via JSON configuration.
+- PySide6 graphical user interface.

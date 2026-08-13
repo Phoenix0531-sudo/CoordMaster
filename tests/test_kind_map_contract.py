@@ -14,6 +14,7 @@ per stackedWidget page index. These tests lock the contract in three layers:
    extending the map would otherwise route the new page through KeyError
    at runtime — these tests force the developer to update both at once.
 """
+
 import os
 import sys
 from pathlib import Path
@@ -49,8 +50,7 @@ def test_kind_for_stack_index_raises_on_unknown(bad_index):
         _kind_for_stack_index(bad_index)
 
 
-@pytest.mark.parametrize("good_index,kind",
-                         [(0, "ecef"), (1, "geodetic"), (2, "plane")])
+@pytest.mark.parametrize("good_index,kind", [(0, "ecef"), (1, "geodetic"), (2, "plane")])
 def test_kind_for_stack_index_resolves_known(good_index, kind):
     assert _kind_for_stack_index(good_index) == kind
 
@@ -63,8 +63,10 @@ def test_kind_for_stack_index_resolves_known(good_index, kind):
 # surfacing the failure at test time is strictly safer.
 def test_kind_map_page_count_matches_physical_stacked_widgets():
     from PySide6.QtWidgets import QApplication
+
     app = QApplication.instance() or QApplication([])
     from main import MainWindow
+
     win = MainWindow()
 
     for widget_name in ("stackedWidget_1", "stackedWidget_2"):

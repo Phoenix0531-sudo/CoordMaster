@@ -8,6 +8,7 @@ We bypass the modal ProjectionDialog (it blocks the event loop) by setting
 SignalHandler.projection_params directly — this is exactly what the dialog's
 Accept branch does.
 """
+
 import os
 import sys
 from pathlib import Path
@@ -25,8 +26,10 @@ if str(ROOT) not in sys.path:
 @pytest.fixture
 def mainwindow():
     from PySide6.QtWidgets import QApplication
+
     app = QApplication.instance() or QApplication([])
     from main import MainWindow
+
     win = MainWindow()
     # Don't show(); we don't need a visible window for click-driven tests.
     yield win
@@ -86,8 +89,7 @@ def test_geodetic_to_utm_south_shows_real_plane_coords(mainwindow):
 
     # Bug-regression assertion: the silent-identity bug returned (116.4, 39.9).
     assert (x, y) != (116.4, 39.9), (
-        f"geodetic->plane returned raw (lon, lat) as plane coords — "
-        f"P0 #5 kind-confusion regression, got ({x}, {y})"
+        f"geodetic->plane returned raw (lon, lat) as plane coords — P0 #5 kind-confusion regression, got ({x}, {y})"
     )
 
     # UTM zone 50S for a *northern-latitude* point lands well above 10_000_000.
@@ -105,6 +107,7 @@ def test_same_kind_conversion_surfaces_noop_dialog(mainwindow, monkeypatch):
     """Click conversion with source==target kind must surface the
     'no need to convert' information dialog rather than silently no-op."""
     import signals as signals_mod
+
     seen = {}
 
     def fake_information(parent, title, text, *a, **kw):

@@ -1,4 +1,5 @@
 """Business tests for DMS conversion (no GUI / no network)."""
+
 from __future__ import annotations
 
 import sys

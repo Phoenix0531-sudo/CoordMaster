@@ -5,6 +5,7 @@ authoritative pipeline) plus a known reference pair (Beijing 39.9N, 116.4E,
 h=50m). Tolerance: 1m — appropriate for a local desktop GIS helper where
 sub-meter differences come from ellipsoid/datum tweaks, not algorithm error.
 """
+
 import sys
 from pathlib import Path
 
@@ -43,8 +44,7 @@ def core():
 
 # ---------- 1/2: Geodetic <-> ECEF ----------
 def test_geodetic_to_ecef_matches_reference(core):
-    X, Y, Z = core.geodetic_to_ecef(BEIJING_LAT, BEIJING_LON, BEIJING_H,
-                                    "EPSG:4326", "EPSG:4978")
+    X, Y, Z = core.geodetic_to_ecef(BEIJING_LAT, BEIJING_LON, BEIJING_H, "EPSG:4326", "EPSG:4978")
     refX, refY, refZ = _ref_beijing_ecef()
     assert abs(X - refX) < TOL_M
     assert abs(Y - refY) < TOL_M
@@ -53,8 +53,7 @@ def test_geodetic_to_ecef_matches_reference(core):
 
 def test_ecef_to_geodetic_round_trips(core):
     """geodetic -> ecef -> geodetic must return the origin within 1m equivalence."""
-    X, Y, Z = core.geodetic_to_ecef(BEIJING_LAT, BEIJING_LON, BEIJING_H,
-                                    "EPSG:4326", "EPSG:4978")
+    X, Y, Z = core.geodetic_to_ecef(BEIJING_LAT, BEIJING_LON, BEIJING_H, "EPSG:4326", "EPSG:4978")
     lat, lon, h = core.ecef_to_geodetic(X, Y, Z, "EPSG:4978", "EPSG:4326")
     # 1m tolerance -> lat/lon error < ~1e-5 deg, height error < 1m
     assert abs(lat - BEIJING_LAT) < 1e-5
@@ -108,6 +107,4 @@ def test_plane_to_ecef_uses_passed_z_not_zero():
     rx, ry, rz = core.plane_to_ecef(px, py, z_in, "EPSG:3857", "EPSG:4978")
     # rz must reflect the passed-in z somehow, not be ~0.
     # A bug returning z=0 would clearly show |rz| near 0 (ECEF dropped).
-    assert abs(rz) > 1_000_000, (
-        f"rz={rz} looks like the passed z was ignored (bug would give rz~=0)"
-    )
+    assert abs(rz) > 1_000_000, f"rz={rz} looks like the passed z was ignored (bug would give rz~=0)"

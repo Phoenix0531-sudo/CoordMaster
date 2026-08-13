@@ -204,7 +204,8 @@ class ProjectionDialog(QDialog):
 
         # 切换到相应的页面
         self.stacked_widget.setCurrentIndex(
-            ["Gauss-Krüger Projection 3", "Gauss-Krüger Projection 6", "UTM", "EPSG 3857"].index(selected_projection))
+            ["Gauss-Krüger Projection 3", "Gauss-Krüger Projection 6", "UTM", "EPSG 3857"].index(selected_projection)
+        )
 
         self.load_settings()  # 确保切换投影后，设置正确加载并显示
 
@@ -237,10 +238,12 @@ class ProjectionDialog(QDialog):
             # 填充数据
             zone_input.setText(projection_data["zone"] if projection_data["zone"] else "33")  # 默认 zone 为 33
             if hemisphere_combo:
-                hemisphere_combo.setCurrentText(projection_data["hemisphere"] if projection_data[
-                    "hemisphere"] else "northern")  # 默认 hemisphere 为 northern
+                hemisphere_combo.setCurrentText(
+                    projection_data["hemisphere"] if projection_data["hemisphere"] else "northern"
+                )  # 默认 hemisphere 为 northern
             central_meridian_input.setText(
-                projection_data["central_meridian"] if projection_data["central_meridian"] else "15")  # 默认中央经线为 15
+                projection_data["central_meridian"] if projection_data["central_meridian"] else "15"
+            )  # 默认中央经线为 15
         elif selected_projection in ["Gauss-Krüger Projection 3", "Gauss-Krüger Projection 6"]:
             zone_input.setEnabled(True)
             central_meridian_input.setEnabled(True)
@@ -250,7 +253,8 @@ class ProjectionDialog(QDialog):
             # 填充数据
             zone_input.setText(projection_data["zone"] if projection_data["zone"] else "3")  # 默认 zone 为 3
             central_meridian_input.setText(
-                projection_data["central_meridian"] if projection_data["central_meridian"] else "15")  # 默认中央经线为 15
+                projection_data["central_meridian"] if projection_data["central_meridian"] else "15"
+            )  # 默认中央经线为 15
 
     def save_settings(self):
         """保存当前设置"""
@@ -266,7 +270,7 @@ class ProjectionDialog(QDialog):
                 settings_to_save[projection_type] = {
                     "zone": zone_input.text() if zone_input else "",
                     "central_meridian": central_meridian_input.text() if central_meridian_input else "",
-                    "hemisphere": hemisphere_combo.currentText() if hemisphere_combo else ""
+                    "hemisphere": hemisphere_combo.currentText() if hemisphere_combo else "",
                 }
 
             with open(file_path, "w", encoding="utf-8") as file:
@@ -338,6 +342,7 @@ class ProjectionDialog(QDialog):
             }
         return result
 
+
 class SignalHandler:
     def __init__(self, ui):
         self.ui = ui
@@ -408,7 +413,7 @@ class SignalHandler:
             "WGS84": "+datum=WGS84",
             "CGCS2000": "+a=6378137 +rf=298.257222101 +towgs84=0,0,0",
             "北京54": "+a=6378245 +rf=298.3",
-            "国家80": "+a=6378140 +rf=298.257"
+            "国家80": "+a=6378140 +rf=298.257",
         }
         if ellipsoid not in ellipsoid_to_proj:
             raise ValueError(f"未知的椭球名称: {ellipsoid}")
@@ -440,7 +445,7 @@ class SignalHandler:
             "WGS84": "+datum=WGS84",
             "CGCS2000": "+a=6378137 +rf=298.257222101 +towgs84=0,0,0",
             "北京54": "+a=6378245 +rf=298.3",
-            "国家80": "+a=6378140 +rf=298.257"
+            "国家80": "+a=6378140 +rf=298.257",
         }
 
         if ellipsoid not in ellipsoid_to_proj:
@@ -453,14 +458,18 @@ class SignalHandler:
         if projection == "Gauss-Krüger-3":
             # 高斯-克吕格投影 (3度带)
             central_meridian = params.get("central_meridian", 105)  # 使用params中的中央经线，若没有则使用默认值
-            return (f"+proj=tmerc +lat_0=0 +lon_0={central_meridian} "
-                    f"+k=1 +x_0=500000 +y_0=0 {ellipsoid_proj} +units=m +no_defs")
+            return (
+                f"+proj=tmerc +lat_0=0 +lon_0={central_meridian} "
+                f"+k=1 +x_0=500000 +y_0=0 {ellipsoid_proj} +units=m +no_defs"
+            )
 
         elif projection == "Gauss-Krüger-6":
             # 高斯-克吕格投影 (6度带)
             central_meridian = params.get("central_meridian", 108)  # 使用params中的中央经线，若没有则使用默认值
-            return (f"+proj=tmerc +lat_0=0 +lon_0={central_meridian} "
-                    f"+k=1 +x_0=500000 +y_0=0 {ellipsoid_proj} +units=m +no_defs")
+            return (
+                f"+proj=tmerc +lat_0=0 +lon_0={central_meridian} "
+                f"+k=1 +x_0=500000 +y_0=0 {ellipsoid_proj} +units=m +no_defs"
+            )
 
         elif projection == "UTM":
             # UTM 投影
@@ -497,12 +506,12 @@ class SignalHandler:
             # 越界走 _kind_for_stack_index 的 ValueError，避免静默退化成 plane。
             source_kind = _kind_for_stack_index(self.ui.stackedWidget_1.currentIndex())
             target_kind = _kind_for_stack_index(self.ui.stackedWidget_2.currentIndex())
-            source_crs = self.get_crs_for_kind(source_ellipsoid, source_kind,
-                                                source_projection,
-                                                self.projection_params.get(source_projection, {}))
-            target_crs = self.get_crs_for_kind(target_ellipsoid, target_kind,
-                                                target_projection,
-                                                self.projection_params.get(target_projection, {}))
+            source_crs = self.get_crs_for_kind(
+                source_ellipsoid, source_kind, source_projection, self.projection_params.get(source_projection, {})
+            )
+            target_crs = self.get_crs_for_kind(
+                target_ellipsoid, target_kind, target_projection, self.projection_params.get(target_projection, {})
+            )
 
             # 根据输入页面状态执行不同的转换
             if self.ui.stackedWidget_1.currentIndex() == 0:  # 空间直角坐标 -> 大地坐标 / 平面坐标
@@ -572,8 +581,8 @@ class SignalHandler:
         QMessageBox.information(None, "无需转换", "源与目标坐标系类型相同，无需转换。")
 
     def display_geodetic(self, lat, lon, h):
-        lat_dms = self.converter.convert_decimal_to_dms(lat, 'lat')
-        lon_dms = self.converter.convert_decimal_to_dms(lon, 'lon')
+        lat_dms = self.converter.convert_decimal_to_dms(lat, "lat")
+        lon_dms = self.converter.convert_decimal_to_dms(lon, "lon")
         self.ui.lineEdit_15.setText(lat_dms)
         self.ui.lineEdit_16.setText(lon_dms)
         self.ui.lineEdit_17.setText(f"{h:.6f}")

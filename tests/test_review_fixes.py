@@ -5,6 +5,7 @@ P0-1: ProjectionDialog.get_projection() must exist and return a dict
 P0-2: CGCS2000 ellipsoid must produce a pyproj-parseable CRS string
       (+datum=CGCS2000 raised CRSError: Unknown value for datum).
 """
+
 import os
 import sys
 from pathlib import Path
@@ -18,6 +19,7 @@ def _ensure_qt_app():
     """PySide6 widgets need a QApplication; create one offscreen if absent."""
     os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
     from PySide6.QtWidgets import QApplication
+
     app = QApplication.instance()
     if app is None:
         app = QApplication(sys.argv)
@@ -81,8 +83,5 @@ def test_all_ellipsoid_crs_strings_parseable():
     }
     for ellipsoid, params in ellipsoid_to_proj.items():
         # GK3 projection wrapping each ellipsoid — representative path
-        proj_str = (
-            f"+proj=tmerc +lat_0=0 +lon_0=105 "
-            f"+k=1 +x_0=500000 +y_0=0 {params} +units=m +no_defs"
-        )
+        proj_str = f"+proj=tmerc +lat_0=0 +lon_0=105 +k=1 +x_0=500000 +y_0=0 {params} +units=m +no_defs"
         CRS.from_user_input(proj_str)  # must not raise

@@ -22,11 +22,11 @@ class CoordinateConverterCore:
         """
         try:
             # 检查坐标类型是否合法
-            if coord_type not in ('lat', 'lon'):
+            if coord_type not in ("lat", "lon"):
                 raise ValueError("coord_type 必须是 'lat' 或 'lon'")
 
             # 设置方向（纬度 'N/S'，经度 'E/W'）
-            direction = {'lat': ('N', 'S'), 'lon': ('E', 'W')}[coord_type]
+            direction = {"lat": ("N", "S"), "lon": ("E", "W")}[coord_type]
             is_positive = decimal_degrees >= 0
             decimal_degrees = abs(decimal_degrees)
 
@@ -62,7 +62,7 @@ class CoordinateConverterCore:
         try:
             # 检查方向 (最后一位)
             direction = dms_str[-1]
-            if direction not in ['N', 'S', 'E', 'W']:
+            if direction not in ["N", "S", "E", "W"]:
                 raise ValueError("DMS 格式错误: 缺少方向 (如 'N', 'S', 'E', 'W')")
 
             # 去掉方向字符并分割度:分:秒
@@ -80,7 +80,7 @@ class CoordinateConverterCore:
             decimal_degrees = degrees + minutes / 60 + seconds / 3600
 
             # 根据方向调整符号
-            if direction in ['S', 'W']:  # 南纬或西经为负
+            if direction in ["S", "W"]:  # 南纬或西经为负
                 decimal_degrees = -decimal_degrees
             return decimal_degrees
         except Exception as e:
@@ -165,4 +165,3 @@ class CoordinateConverterCore:
         # 执行转换：使用传入的 z（平面坐标无高程时调用方传 0）
         x, y, z = transformer.transform(x, y, z)  # 转换为ECEF坐标
         return x, y, z
-

@@ -66,6 +66,10 @@ Projection parameters persist to `projection_settings.json`. Selecting the *same
 
 **File → 批量 CSV 转换…** opens a dialog that converts a three-column CSV of decimal coordinates without touching the single-point panel. The dispatcher (`core.convert_point`) routes each row by `(src_kind, tgt_kind)` to the same six atomic `pyproj` transforms the GUI uses — no second code path. Source / target kind, ellipsoid, and projection are chosen inside the dialog (independent of the main-panel comboboxes), so a long-running batch doesn't fight your single-point selection. Header rows (`lat/lon/h`, `x/y/z`, case-insensitive) and malformed / empty rows are skipped and reported; the progress bar tracks row count. Plane targets write two columns (no height), ECEF / Geodetic targets write three.
 
+### Datum (7-parameter Helmert)
+
+**File → 数据变换参数…** lets you set 7-parameter Helmert (+`towgs84`) values for each ellipsoid (WGS84 / CGCS2000 / Beijing54 / Xian80). Defaults are `0,0,0,0,0,0,0` (identity to WGS84 — same as the old implicit behaviour). Pasting a region's official published params activates a real A → WGS84 → B datum shift whenever the source and target ellipsoids differ. A Validate button pre-checks the constructed CRS against PROJ before save; settings persist to `datum_transforms.json` so the next session resumes in place. Parameters that are user-overridable across all four ellipsoids (including WGS84, which previously couldn't be customized because of the hardcoded `+datum=WGS84` short form).
+
 ## Architecture
 
 ```mermaid

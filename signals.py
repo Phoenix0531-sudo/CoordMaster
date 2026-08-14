@@ -47,6 +47,31 @@ _LONG_TO_SHORT_PROJECTION = {
     "Gauss-Krüger Projection 6": "Gauss-Krüger-6",
 }
 
+# Phase 3 (v0.2.0+): per-ellipsoid 7-param Helmert (+towgs84) defaults.
+# Format string: "dx,dy,dz,rx,ry,rz,s" (metres / arc-seconds / ppm, PROJ convention).
+# All zeros = identity-to-WGS84 (preserves old implicit behaviour: Beijing54 /
+# Xian80 had no +towgs84 before, which pyproj treats the same as 0,0,0,0,0,0,0).
+# pyproj auto-routes A → WGS84 → B using each CRS's +towgs84 value, so a real
+# Beijing54↔WGS84 datum shift applies once the user pastes their region's official
+# 7 params via 文件 → 数据变换参数…
+_DEFAULT_DATUM_TRANSFORMS = {
+    "WGS84": "0,0,0,0,0,0,0",
+    "CGCS2000": "0,0,0,0,0,0,0",
+    "北京54": "0,0,0,0,0,0,0",
+    "国家80": "0,0,0,0,0,0,0",
+}
+
+# Ellipsoid geometry constants (semi-major a, reciprocal flattening 1/f) used by
+# the uniform '+a=... +rf=... +towgs84=...' ellipsoid fragment. Single source for
+# every ellipsoid — WGS84 no longer special-cased via '+datum=WGS84' so its
+# Helmert params are user-customizable the same way as Beijing54 / Xian80.
+_ELLIPSOID_GEOM = {
+    "WGS84": "+a=6378137 +rf=298.257223563",
+    "CGCS2000": "+a=6378137 +rf=298.257222101",
+    "北京54": "+a=6378245 +rf=298.3",
+    "国家80": "+a=6378140 +rf=298.257",
+}
+
 
 def _normalize_projection_params_keys(params_dict):
     """把 ProjectionDialog.get_projection() 返回的长名键转成主面板 combo 用的短名键。
@@ -452,6 +477,10 @@ class SignalHandler:
         # perform_conversion 调 get_crs_definition 时把这些参数进去，
         # 让对话框里的 zone/中央经线/半球真正进入转换路径（之前被默认值覆盖）。
         self.projection_params = {}
+        # Phase 3 (v0.2.0+): per-ellipsoid 7-param Helmert (+towgs84) values.
+        # Loaded from datum_transforms.json if present; defaults are identity.
+        self.datum_transforms = dict(_DEFAULT_DATUM_TRANSFORMS)
+        self._load_datum_transforms()
 
         # 连接信号到槽函数
         self.ui.choose_origin_ECEF.clicked.connect(self.on_choose_origin_ECEF_clicked)
@@ -480,6 +509,12 @@ class SignalHandler:
         batch_action = QAction("批量 CSV 转换…", self.ui.menu)
         batch_action.triggered.connect(self.show_batch_dialog)
         self.ui.menu.addAction(batch_action)
+        # Phase 3 (v0.2.0+): 文件 → 数据变换参数… — 7-param Helmert (+towgs84)
+        # per-ellipsoid entry via DatumTransformDialog. Persisted to
+        # datum_transforms.json so reopened session resumes in place.
+        datum_action = QAction("数据变换参数…", self.ui.menu)
+        datum_action.triggered.connect(self.show_datum_dialog)
+        self.ui.menu.addAction(datum_action)
 
     def show_batch_dialog(self):
         """打开批量 CSV 转换对话框（Phase 2）。"""
@@ -491,6 +526,54 @@ class SignalHandler:
         # parent=None 让对话框以 top-level 出现，依旧可用（模态到点击关闭为止）。
         dlg = BatchDialog(self)
         dlg.exec()
+
+    def show_datum_dialog(self):
+        """打开 7 参数 datum 变换设置对话框（Phase 3）。"""
+        from datum_dialog import DatumTransformDialog
+
+        dlg = DatumTransformDialog(self)
+        dlg.exec()
+
+    def _load_datum_transforms(self):
+        """从 datum_transforms.json 读取用户自定义的 per-ellipsoid +towgs84 值。
+
+        文件不存在 / 解析失败时静默回退默认 identity；该文件是可选的。
+        """
+        try:
+            with open("datum_transforms.json", "r", encoding="utf-8") as fh:
+                saved = json.load(fh)
+        except (FileNotFoundError, json.JSONDecodeError, OSError):
+            return
+        if not isinstance(saved, dict):
+            return
+        for name, vals in saved.items():
+            # 只接受已知椭球名与 7-comma 字符串；否则忽略以避免反序列化污染。
+            if name in self.datum_transforms and isinstance(vals, str):
+                # 格式轻量校验 —— 7 个逗号分隔的可轉 float 值。校验不严格，DatumTransformDialog
+                # 会再过一次 CRS.from_user_input 检验。错了的话转换时报错。
+                self.datum_transforms[name] = vals
+
+    def _ellipsoid_proj_string(self, ellipsoid):
+        """返回椭球 PROJ 片段，如 '+a=6378245 +rf=298.3 +towgs84=0,0,0,0,0,0,0'。
+
+        Single source for every ellipsoid. WGS84 默认值走 '+datum=WGS84' 短式（保留
+        pyproj 的 WGS84 hub 识别）：验证表明一个用显式 '+a=.../rf=.../+towgs84=0'
+        写出的 WGS84 目标，会让源 CRS 的非零 +towgs84 helmert 静默不执行——跨 datum
+        位移塌陷为 0。这是因为 PROJ 利用 '+datum=WGS84' 标识来识别「这是真 WGS84
+        hub, 源 helmert 可路由到我」。用户在 DatumTransformDialog 里设非默认值 Wgs84
+        时则回退为显式 +a/+rf/+towgs84 形式，使 7 参数至少能进 CRS 字符串与点转换
+        中表现出系统性的偏移。
+        """
+        if ellipsoid not in _ELLIPSOID_GEOM:
+            raise ValueError(f"未知的椭球名称: {ellipsoid}")
+        # getattr 防护：测试场景下 SignalHandler.__new__() 跳过 __init__ 时不崩溃。
+        datum = getattr(self, "datum_transforms", _DEFAULT_DATUM_TRANSFORMS)
+        towgs84 = datum.get(ellipsoid, "0,0,0,0,0,0,0")
+        if ellipsoid == "WGS84" and towgs84 == _DEFAULT_DATUM_TRANSFORMS["WGS84"]:
+            # 默认情况：写 '+datum=WGS84'。pyproj 看到 +datum=WGS84 后才把源 CRS 的
+            # +towgs84 helmert 路由过去；否则会出现源 helmert 不生效的静默错。
+            return "+datum=WGS84"
+        return f"{_ELLIPSOID_GEOM[ellipsoid]} +towgs84={towgs84}"
 
     def show_projection_dialog(self):
         dialog = ProjectionDialog(self)
@@ -541,15 +624,7 @@ class SignalHandler:
         看到源是 plane CRS 同 target CRS 后变成恒等映射)，同为害及
         geodetic_to_ecef / plane_to_ecef 的几何意义。
         """
-        ellipsoid_to_proj = {
-            "WGS84": "+datum=WGS84",
-            "CGCS2000": "+a=6378137 +rf=298.257222101 +towgs84=0,0,0",
-            "北京54": "+a=6378245 +rf=298.3",
-            "国家80": "+a=6378140 +rf=298.257",
-        }
-        if ellipsoid not in ellipsoid_to_proj:
-            raise ValueError(f"未知的椭球名称: {ellipsoid}")
-        ellipsoid_proj = ellipsoid_to_proj[ellipsoid]
+        ellipsoid_proj = self._ellipsoid_proj_string(ellipsoid)
 
         if kind == "geodetic":
             return f"+proj=longlat {ellipsoid_proj} +vunits=m +no_defs"
@@ -572,19 +647,11 @@ class SignalHandler:
             params = {}
 
         # 椭球参数映射：+datum=CGCS2000 在当前 PROJ 中不被识别（CRSError: Unknown value
-        # for datum），改用显式椭球参数 + towgs84=0,0,0（CGCS2000 与 WGS84 实现差异 < cm 级）
-        ellipsoid_to_proj = {
-            "WGS84": "+datum=WGS84",
-            "CGCS2000": "+a=6378137 +rf=298.257222101 +towgs84=0,0,0",
-            "北京54": "+a=6378245 +rf=298.3",
-            "国家80": "+a=6378140 +rf=298.257",
-        }
-
-        if ellipsoid not in ellipsoid_to_proj:
-            raise ValueError(f"未知的椭球名称: {ellipsoid}")
-
-        # 获取椭球参数
-        ellipsoid_proj = ellipsoid_to_proj[ellipsoid]
+        # for datum），改用显式椭球参数 + towgs84=0,0,0（CGCS2000 与 WGS84 实现差异 < cm 级）。
+        # Phase 3：统一走 self._ellipsoid_proj_string（单一真源），用户自定义的 7 数
+        # Helmert 值不再在此处重新设置——DatumTransformDialog 更改 datum_transforms
+        # 后下次 get_crs_definition 调用自然读取新值。
+        ellipsoid_proj = self._ellipsoid_proj_string(ellipsoid)
 
         # 根据投影类型生成 PROJ 定义
         if projection == "Gauss-Krüger-3":

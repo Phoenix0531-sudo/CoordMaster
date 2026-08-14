@@ -11,12 +11,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - **Custom CRS (EPSG / PROJ string) input**: a fifth projection panel lets the user type any EPSG code (`EPSG:4326`, `EPSG:4490`), full PROJ string, or WKT. A Validate button parses it through PROJ before saving so typos surface immediately. The string passes through `core.py` verbatim, exposing the engine's CRS-agnostic support without editing `ui.py` (which is Qt Designer generated). Selecting Custom CRS in the main-window projection dropdown (`comboBox_5` / `comboBox_6`) routes through `get_crs_definition`'s new Custom CRS branch; empty / invalid strings raise ValueError rather than degrading to the raw input identity transform of P0 #5.
 - 7 regression tests (`tests/test_custom_crs.py`): EPSG code pass-through, full PROJ string pass-through, empty string fail-fast, invalid CRS surfaces error, main-window dropdown has the Custom CRS option, dialog default stays EPSG:4326, end-to-end geodetic→Web Mercator via Custom CRS.
+- **Batch CSV conversion** (`batch_dialog.py` + `core.convert_point`): **File → 批量 CSV 转换…** converts a three-column decimal CSV without touching the single-point panel. `convert_point` is a pure-math dispatcher routing `(src_kind, tgt_kind)` to the same six atomic `pyproj` transforms the GUI uses — no second code path. The dialog chooses kind / ellipsoid / projection independently of the main-panel comboboxes; header rows (`lat/lon/h`, `x/y/z`, case-insensitive), empty rows, and parse failures are skipped and reported; plane targets write two columns (no height), ECEF / Geodetic targets write three.
+- 13 regression tests (`tests/test_batch_csv.py`): the 6 `convert_point` paths each match a pyproj oracle built from the same CRS strings; same-kind and unknown-kind pairings raise ValueError; `_normalize_projection_params_keys` rewrites long→short projection names; `show_projection_dialog` stores normalized keys; the 「文件」menu wires up the batch action; BatchDialog converts a 3-row Beijing geodetic CSV to UTM-south plane CSV with real projected (not raw `lon/lat` coordinates; same-kind early-returns without writing output.
 
 ### Changed
 
 - `ProjectionDialog.projection_types` is now `self.projection_types` (single source) instead of a hardcoded list literal in `on_projection_button_click` — 5 entries including Custom CRS. Page index resolution uses `.index()` on the instance list.
 - `save_settings` / `load_settings` / `get_projection` now persist a `crs_string` field on every projection entry (empty for the four preset projections, populated by Custom CRS).
 - `test_review_fixes` updated to expect 5 projection keys + the unified `{zone, central_meridian, hemisphere, crs_string}` schema.
+
+### Fixed
+
+- **P0 silent key mismatch**: `ProjectionDialog.get_projection()` returned long-named keys (`Gauss-Krüger Projection 3`) but `perform_conversion` looked up `self.projection_params.get(<combo short name>)` — the lookup missed, fell to empty params, and the user's ProjectionDialog settings (zone / central meridian / hemisphere / Custom CRS string) silently never took effect (both Gauss-Krüger projections always defaulted to CM=105 / 108). `_normalize_projection_params_keys` now rewrites long→short inside `show_projection_dialog`'s accept branch before storing. (UTM / EPSG 3857 / Custom CRS long and short names happened to match, so only the two GK projections were silently wrong.)
 
 ## [0.1.1] - 2026-08-11
 

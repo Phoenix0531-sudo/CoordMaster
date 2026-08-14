@@ -4,7 +4,7 @@
 import json
 
 import pyproj
-from PySide6.QtGui import Qt
+from PySide6.QtGui import QAction, Qt
 from PySide6.QtWidgets import (
     QButtonGroup,
     QComboBox,
@@ -35,6 +35,26 @@ KIND_BY_STACK_INDEX = {
     1: "geodetic",
     2: "plane",
 }
+
+# ProjectionDialog 内部用长名（"Gauss-Krüger Projection 3"，空格 + 3）作为页面索引键，
+# 主面板 comboBox_5 / _6 则用带连字符的短名（"Gauss-Krüger-3"）。accept 分支返回的
+# get_projection() dict 的键是长名，而 perform_conversion / BatchDialog 用主面板 combo 的
+# 短名 self.projection_params.get(projection, {}) 查找 —— 不一致会让 lookup 静默 miss
+# 落入空 params 出默认 CM=105/108、UTM 无 zone 的冷烖，用户的 ProjectionDialog 设置不生效。
+# UTM / EPSG 3857 / Custom CRS 的长短名恰好一致，只有两个 GK 需要显式映射。
+_LONG_TO_SHORT_PROJECTION = {
+    "Gauss-Krüger Projection 3": "Gauss-Krüger-3",
+    "Gauss-Krüger Projection 6": "Gauss-Krüger-6",
+}
+
+
+def _normalize_projection_params_keys(params_dict):
+    """把 ProjectionDialog.get_projection() 返回的长名键转成主面板 combo 用的短名键。
+
+    不在映射里的键（UTM / EPSG 3857 / Custom CRS） 以原名保留——它们的长短名一致。
+    返回新 dict，不修改输入。
+    """
+    return {_LONG_TO_SHORT_PROJECTION.get(k, k): v for k, v in params_dict.items()}
 
 
 def _kind_for_stack_index(idx):
@@ -453,13 +473,36 @@ class SignalHandler:
         self.ui.comboBox_5.addItem("Custom CRS")
         self.ui.comboBox_6.addItem("Custom CRS")
 
+        # Phase 2 (v0.2.0): 「文件」菜单加一条「批量 CSV 转换…」入口，程序期 addAction
+        # 到 self.ui.menu —— ui.py 是 Qt Designer 生成源，menu addAction 不动它以避免
+        # 下次 pyside6-uic 再生时被覆盖。BatchDialog 自带完整参数选择 (kind/ellipsoid/
+        # projection)，不依赖主面板 combo 当前选值，所以打开对话框时状态不互事。
+        batch_action = QAction("批量 CSV 转换…", self.ui.menu)
+        batch_action.triggered.connect(self.show_batch_dialog)
+        self.ui.menu.addAction(batch_action)
+
+    def show_batch_dialog(self):
+        """打开批量 CSV 转换对话框（Phase 2）。"""
+        # 延迟 import 避免在模块顶层加载 PySide6 额外依赖路径。BatchDialog 持有 self
+        # 引用复用 converter / get_crs_for_kind / projection_params 单源。
+        from batch_dialog import BatchDialog
+
+        # SignalHandler 持有 self.ui (Ui_COORD) 而非 QMainWindow，拿不到可用 parent。
+        # parent=None 让对话框以 top-level 出现，依旧可用（模态到点击关闭为止）。
+        dlg = BatchDialog(self)
+        dlg.exec()
+
     def show_projection_dialog(self):
         dialog = ProjectionDialog(self)
         if dialog.exec() == QDialog.Accepted:
             # 当前选中投影类型由 ProjectionDialog 维护，无额外 KeyError 风险
             self.selected_projection = dialog.current_projection
             # 获取所有投影的参数并保存为供 perform_conversion 使用
-            self.projection_params = dialog.get_projection()
+            # ProjectionDialog.get_projection() 返回长名键，主面板 combo 用的短名 ——
+            # 必须先按 _LONG_TO_SHORT_PROJECTION 规范化键名，否则 perform_conversion 的
+            # self.projection_params.get(<短名>, {}) 会 lookup miss 静默落默认 CM/zone
+            # （GK3=105、GK6=108、UTM 无 zone）。
+            self.projection_params = _normalize_projection_params_keys(dialog.get_projection())
 
             print(f"当前选择的投影: {self.selected_projection}")
             for projection, params in self.projection_params.items():

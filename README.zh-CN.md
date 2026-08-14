@@ -62,6 +62,10 @@
 
 投影参数持久化到 `projection_settings.json`。输入与输出选择*同*坐标系(如 ECEF → ECEF)时弹一个"无需转换"提示框, 而非静默不响应。UI 下拉框文字使用带连字符形式(`Gauss-Krüger-3` / `Gauss-Krüger-6`), 转换引擎与之完全匹配。自定义 CRS 旁路了带连字符名字链—— 对话框透传原始 EPSG/PROJ 字符串直达引擎，露出 `core.py` 原本就 CRS-agnostic 的能力，且不改 `ui.py` (Qt Designer 生成源)。
 
+### 批量 CSV
+
+**文件 → 批量 CSV 转换...** 打开一个对话框，批量转换三列十进制坐标 CSV，不干扰主面板的单点选择。调度函数 `core.convert_point` 按 `(源 kind, 目标 kind)` 把每行路由到 GUI 用的同一套六个 `pyproj` 原子转换——不写第二条代码路径。对话框内部独立选 kind/椭球/投影，与主面板 combo 互不干扰。表头行 (`lat/lon/h`、`x/y/z`、大小写不敏感)、空行与解析失败行被跳过并汇总上报；进度条跟踪行数。平面目标输出两列（无高程），ECEF / 大地目标输出三列。
+
 ## 架构
 
 ```mermaid

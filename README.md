@@ -62,6 +62,10 @@ The app shell, alongside a real conversion verified against the pyproj oracle:
 
 Projection parameters persist to `projection_settings.json`. Selecting the *same* input and output coordinate kind (e.g. ECEF → ECEF) surfaces a "no need to convert" notice instead of silently doing nothing. UI combo-box text uses the hyphenated form (`Gauss-Krüger-3` / `Gauss-Krüger-6`) which the engine matches exactly. Custom CRS bypasses the hyphenated-name chain — the dialog passes the raw EPSG/PROJ string verbatim to the engine, exposing `core.py`'s already-CRS-agnostic support without changing `ui.py` (which is Qt Designer generated).
 
+### Batch CSV
+
+**File → 批量 CSV 转换…** opens a dialog that converts a three-column CSV of decimal coordinates without touching the single-point panel. The dispatcher (`core.convert_point`) routes each row by `(src_kind, tgt_kind)` to the same six atomic `pyproj` transforms the GUI uses — no second code path. Source / target kind, ellipsoid, and projection are chosen inside the dialog (independent of the main-panel comboboxes), so a long-running batch doesn't fight your single-point selection. Header rows (`lat/lon/h`, `x/y/z`, case-insensitive) and malformed / empty rows are skipped and reported; the progress bar tracks row count. Plane targets write two columns (no height), ECEF / Geodetic targets write three.
+
 ## Architecture
 
 ```mermaid

@@ -167,3 +167,41 @@ class CoordinateConverterCore:
         # 执行转换：使用传入的 z（平面坐标无高程时调用方传 0）
         x, y, z = transformer.transform(x, y, z)  # 转换为ECEF坐标
         return x, y, z
+
+    # ----------------- 批量 / 统一调度 -----------------
+    def convert_point(self, x, y, z, src_kind, tgt_kind, source_crs, target_crs):
+        """按 (src_kind, tgt_kind) 调度到底层 6 个原子转换方法。
+
+        纯数学路径 —— 不做 DMS 解析（那是 UI 特性），不读写任何 lineEdit，
+        不依赖 stackedWidget 状态。调用方负责把输入解析为十进制数。
+
+        语义约束（与 perform_conversion 一致）：
+          src_kind == 'ecef' *(x,y,z) → 3D 空间直角坐标
+          src_kind == 'geodetic' *(lat, lon, h — 十进制度数)
+          src_kind == 'plane' *(x, y, z=h 高程补充)
+
+        返回元组长度与 tgt_kind 自然几何维度一致：
+          'ecef' -> (X, Y, Z)
+          'geodetic' -> (lat, lon, h)
+          'plane' -> (x, y)  2D （平面无高程意义）
+
+        同类转换与未知路径均 raise ValueError —— 调用方负责显示
+        “无需转换” 提示 / 错误对话框，这里不静默返回原值（防止 P0 #5 同类静默错）。
+        """
+        if src_kind == tgt_kind:
+            raise ValueError(f"源与目标坐标系类型相同: {src_kind}")
+
+        if src_kind == "ecef" and tgt_kind == "geodetic":
+            return self.ecef_to_geodetic(x, y, z, source_crs, target_crs)  # (lat, lon, h)
+        if src_kind == "ecef" and tgt_kind == "plane":
+            return self.ecef_to_plane(x, y, z, source_crs, target_crs)  # (xp, yp)
+        if src_kind == "geodetic" and tgt_kind == "ecef":
+            return self.geodetic_to_ecef(x, y, z, source_crs, target_crs)  # (X, Y, Z)
+        if src_kind == "geodetic" and tgt_kind == "plane":
+            return self.geodetic_to_plane(x, y, source_crs, target_crs)  # (xp, yp)，z=h 弁弃
+        if src_kind == "plane" and tgt_kind == "ecef":
+            return self.plane_to_ecef(x, y, z, source_crs, target_crs)  # (X, Y, Z)
+        if src_kind == "plane" and tgt_kind == "geodetic":
+            return self.plane_to_geodetic(x, y, source_crs, target_crs)  # (lat, lon)，z 未用
+
+        raise ValueError(f"未知坐标 kind 路径: {src_kind} -> {tgt_kind}")

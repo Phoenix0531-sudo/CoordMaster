@@ -5,6 +5,13 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.3.0] - 2026-08-14
+
+### Added
+
+- **Offline map preview** (`map_preview.py`, code-built dialog): **文件 → 地图预览…** opens a QPainter-drawn world longitude/latitude grid that plots the most recently converted geodetic point(s) at their true geographic position. Zero network, zero new pip dependency, fully runnable under `QT_QPA_PLATFORM=offscreen` in CI. `SignalHandler.perform_conversion` captures `last_input_geodetic` (when the source page is geodetic) and `last_output_geodetic` (any path whose output is geodetic — plotted as red “输出点”; input as blue “输入点”). Clicking the canvas reverse-maps the pixel to a (lon, lat) and fills the manual-entry fields; manual entry / click points can be stacked on top of captured conversion points. Out-of-range points are clipped (helper `visible_points()` now also feeds `paintEvent`), and the canvas coordinate math runs in float (sub-pixel accurate round-trip).
+- 9 regression tests (`tests/test_map_preview.py`): canvas coordinate math is exact float round-trip; out-of-range points are clipped via `visible_points()`; dialog loads captured input (blue) / output (red) geodetic points in order; with no geodetic captured yet the dialog surfaces a status hint instead of crashing on None; non-numeric manual entry surfaces an error rather than raising into the event loop; the 「文件」menu wires up the map action; `perform_conversion` geodetic→ECEF captures `last_input_geodetic` (DMS input) and leaves output `None`; ECEF→geodetic captures `last_output_geodetic` (recovers Beijing to <1e-3°); `show_map_preview` constructs the dialog and bubbles a captured point through to the canvas point list end-to-end.
+
 ## [0.2.0] - 2026-08-14
 
 ### Added

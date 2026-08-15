@@ -70,6 +70,10 @@ Projection parameters persist to `projection_settings.json`. Selecting the *same
 
 **File → 数据变换参数…** lets you set 7-parameter Helmert (+`towgs84`) values for each ellipsoid (WGS84 / CGCS2000 / Beijing54 / Xian80). Defaults are `0,0,0,0,0,0,0` (identity to WGS84 — same as the old implicit behaviour). Pasting a region's official published params activates a real A → WGS84 → B datum shift whenever the source and target ellipsoids differ. A Validate button pre-checks the constructed CRS against PROJ before save; settings persist to `datum_transforms.json` so the next session resumes in place. Parameters that are user-overridable across all four ellipsoids (including WGS84, which previously couldn't be customized because of the hardcoded `+datum=WGS84` short form).
 
+### Map preview (offline)
+
+**File → 地图预览…** opens a QPainter-drawn world longitude/latitude grid that plots the most recently converted geodetic point(s) at their true geographic position. Zero network, zero new pip dependency, fully runnable under `QT_QPA_PLATFORM=offscreen` in CI. The input-side point (blue) is captured when the single-point source page is geodetic; the output-side point (red) is captured on any conversion whose target is geodetic — so ECEF → geodetic and plane → geodetic still show where the answer lives on Earth. Clicking the canvas reverse-maps the pixel to a (lon, lat) and fills the manual-entry fields; manual / click points can be stacked on top of captured conversion points. Out-of-range points are clipped, and the canvas coordinate math runs in float for a sub-pixel-accurate round-trip.
+
 ## Architecture
 
 ```mermaid

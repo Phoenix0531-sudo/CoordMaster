@@ -481,6 +481,11 @@ class SignalHandler:
         # Loaded from datum_transforms.json if present; defaults are identity.
         self.datum_transforms = dict(_DEFAULT_DATUM_TRANSFORMS)
         self._load_datum_transforms()
+        # Phase 4 (v0.3.0): 最近一次转换里真正写过 lon/lat 的那一侧——供地图预览
+        # 在真实纬度位置打点。只有 geodetic 侧才有地理经纬含义，平面/ECEF 数值
+        # 本身没意义所以不存。由 perform_conversion 成功路径写入。
+        self.last_input_geodetic = None  # (lon_deg, lat_deg) 或 None
+        self.last_output_geodetic = None  # (lon_deg, lat_deg) 或 None
 
         # 连接信号到槽函数
         self.ui.choose_origin_ECEF.clicked.connect(self.on_choose_origin_ECEF_clicked)
@@ -515,6 +520,11 @@ class SignalHandler:
         datum_action = QAction("数据变换参数…", self.ui.menu)
         datum_action.triggered.connect(self.show_datum_dialog)
         self.ui.menu.addAction(datum_action)
+        # Phase 4 (v0.3.0): 文件 → 地图预览… — 离线 QPainter 经纬网，把最近转换
+        # 的经纬点在真实地理位置打点。零网络/零新依赖，offscreen CI 可跑。
+        map_action = QAction("地图预览…", self.ui.menu)
+        map_action.triggered.connect(self.show_map_preview)
+        self.ui.menu.addAction(map_action)
 
     def show_batch_dialog(self):
         """打开批量 CSV 转换对话框（Phase 2）。"""
@@ -532,6 +542,15 @@ class SignalHandler:
         from datum_dialog import DatumTransformDialog
 
         dlg = DatumTransformDialog(self)
+        dlg.exec()
+
+    def show_map_preview(self):
+        """打开离线地图预览对话框（Phase 4）。"""
+        # 延迟 import 避免在模块顶层加载地图 widget。parent=None：SignalHandler
+        # 持 self.ui 而非 QMainWindow，拿不到可用 parent，top-level 模态足够。
+        from map_preview import MapPreviewDialog
+
+        dlg = MapPreviewDialog(self)
         dlg.exec()
 
     def _load_datum_transforms(self):
@@ -751,6 +770,9 @@ class SignalHandler:
                 # 将 DMS 转换为十进制度
                 lat = self.converter.convert_dms_to_decimal(lat_str)
                 lon = self.converter.convert_dms_to_decimal(lon_str)
+                # Phase 4: 捕获输入端的 lon/lat，供地图预览打「输入点」。只有 geodetic
+                # 输入才直接拿到 lon/lat；ECEF / plane 输入无地理经纬意义不取。
+                self.last_input_geodetic = (lon, lat)
 
                 if self.ui.stackedWidget_2.currentIndex() == 0:  # 转换为空间直角坐标
                     x, y, z = self.converter.geodetic_to_ecef(lat, lon, h, source_crs, target_crs)
@@ -798,6 +820,9 @@ class SignalHandler:
         self.ui.lineEdit_15.setText(lat_dms)
         self.ui.lineEdit_16.setText(lon_dms)
         self.ui.lineEdit_17.setText(f"{h:.6f}")
+        # Phase 4: 任何转到 geodetic 的输出路径都汇到这——此处记录后地图预览能
+        # 打「输出点」。不论源是大地/平面/ECEF，只有目标写经纬才有意义。
+        self.last_output_geodetic = (lon, lat)
 
     def display_ecef(self, x, y, z):
         self.ui.lineEdit_12.setText(f"{x:.4f}")

@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.4.0] - 2026-08-15
+
+### Added
+
+- **Embedded map preview widget** (`map_preview.MapPreviewDock`): the offline QPainter world-graticule canvas now lives as a **permanent dock panel on the right side of the main window** — not just the existing popup dialog. Every successful `perform_conversion` auto-refreshes the dock via `SignalHandler._refresh_map_dock()`, so the most recent input (`last_input_geodetic`, blue) / output (`last_output_geodetic`, red) geodetic point is plotted at its true geographic position immediately, without opening any dialog. Zero network, zero new pip dependency, offscreen-CI friendly. Added programmatically via `QMainWindow.addDockWidget(Qt.RightDockWidgetArea, ...)` — does not touch `ui.py` (Qt Designer generated). A checkable **文件 → 嵌入地图面板** menu item toggles dock show/hide; reopening re-syncs the latest points. The main window default width grows to 900 so the dock fits beside the absolute-positioned central controls without overlap.
+- 5 regression tests (`tests/test_map_dock.py`): dock attached on startup in the right dock area; `perform_conversion` geodetic→ECEF auto-plot of the blue input point; `perform_conversion` ECEF→geodetic auto-plot of the red output point; canvas still updates when the dock is hidden (better UX — re-show sees latest); checkable menu toggle hides/shows the dock.
+
 ## [0.3.1] - 2026-08-15
 
 ### Added

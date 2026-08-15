@@ -9,7 +9,7 @@
   <a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-blue.svg" alt="License: MIT"></a>
   <img src="https://img.shields.io/badge/Python-3.10%2B-blue" alt="Python 3.10+">
   <!-- test count is maintained manually at release time; update the number when you ship a release -->
-  <img src="https://img.shields.io/badge/tests-105%20passed-brightgreen" alt="tests: 105 passed">
+  <img src="https://img.shields.io/badge/tests-110%20passed-brightgreen" alt="tests: 110 passed">
   <img src="https://img.shields.io/badge/PySide6-6.6%2B-green" alt="PySide6 6.6+">
   <img src="https://img.shields.io/badge/pyproj-3.0%2B-orange" alt="pyproj 3.0+">
 </p>
@@ -75,7 +75,7 @@ Projection parameters persist to `projection_settings.json`. Selecting the *same
 
 ### Map preview (offline)
 
-**File → 地图预览…** opens a QPainter-drawn world longitude/latitude grid that plots the most recently converted geodetic point(s) at their true geographic position. Zero network, zero new pip dependency, fully runnable under `QT_QPA_PLATFORM=offscreen` in CI. The input-side point (blue) is captured when the single-point source page is geodetic; the output-side point (red) is captured on any conversion whose target is geodetic — so ECEF → geodetic and plane → geodetic still show where the answer lives on Earth. Clicking the canvas reverse-maps the pixel to a (lon, lat) and fills the manual-entry fields; manual / click points can be stacked on top of captured conversion points. Out-of-range points are clipped, and the canvas coordinate math runs in float for a sub-pixel-accurate round-trip.
+**File → 地图预览…** opens a QPainter-drawn world longitude/latitude grid that plots the most recently converted geodetic point(s) at their true geographic position. Zero network, zero new pip dependency, fully runnable under `QT_QPA_PLATFORM=offscreen` in CI. **Since v0.4.0 the same canvas is also embedded as a permanent dock panel on the right side of the main window** (`文件 → 嵌入地图面板` toggles show/hide); every successful conversion auto-refreshes the embedded panel, so the latest input (blue) / output (red) geodetic point is plotted immediately without opening any dialog. The input-side point (blue) is captured when the single-point source page is geodetic; the output-side point (red) is captured on any conversion whose target is geodetic — so ECEF → geodetic and plane → geodetic still show where the answer lives on Earth. Clicking the canvas reverse-maps the pixel to a (lon, lat) and fills the manual-entry fields; manual / click points can be stacked on top of captured conversion points. Out-of-range points are clipped, and the canvas coordinate math runs in float for a sub-pixel-accurate round-trip.
 
 ## Architecture
 

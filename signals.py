@@ -12,6 +12,7 @@ from PySide6.QtWidgets import (
     QHBoxLayout,
     QLabel,
     QLineEdit,
+    QMainWindow,
     QMessageBox,
     QPushButton,
     QSplitter,
@@ -526,6 +527,11 @@ class SignalHandler:
         map_action.triggered.connect(self.show_map_preview)
         self.ui.menu.addAction(map_action)
 
+        # Phase 4 升级：嵌入主窗右侧的常驻离线地图面板（MapPreviewDock），
+        # 与上面弹窗 MapPreviewDialog 共享 _MapCanvas。程序期 addDockWidget 不动
+        # ui.py。每次 perform_conversion 成功后 _refresh_map_dock() 自动打点。
+        self._attach_map_dock()
+
     def show_batch_dialog(self):
         """打开批量 CSV 转换对话框（Phase 2）。"""
         # 延迟 import 避免在模块顶层加载 PySide6 额外依赖路径。BatchDialog 持有 self
@@ -552,6 +558,53 @@ class SignalHandler:
 
         dlg = MapPreviewDialog(self)
         dlg.exec()
+
+    def _attach_map_dock(self):
+        """在主窗右侧嵌入常驻离线地图面板 (MapPreviewDock)。
+
+        走 QMainWindow.addDockWidget 程序期挂入，不动 ui.py。SignalHandler 持 self.ui
+        而非主窗，通过 self.ui.centralwidget.window() 退路拿主窗；若不是 QMainWindow
+        (测试/嵌入场景) 则静默放弃，不影响转换主路径。另加一个可勾选菜单项切换面板显隐。
+        """
+        # centralwidget 由 ui.py 创建并 parent 到主窗，.window() 返回顶层 QMainWindow。
+        window = self.ui.centralwidget.window()
+        if not isinstance(window, QMainWindow):
+            self.map_dock = None
+            return
+        from map_preview import MapPreviewDock
+
+        self.map_dock = MapPreviewDock(self, window)
+        # Ctrl+M 切换显隐，与多数 Qt 应用的“面板”快捷键一致。
+        toggle = QAction("嵌入地图面板", self.ui.menu)
+        toggle.setCheckable(True)
+        toggle.setChecked(True)
+        toggle.triggered.connect(self._toggle_map_dock)
+        self.ui.menu.addAction(toggle)
+        # 而后把 dock 挂到右侧 dock 区。中央控件为决对定位，dock 区不会与
+        # centralwidget 冲突 (QMainWindow 把 dock 放在 centralwidget 外环)。
+        window.addDockWidget(Qt.DockWidgetArea.RightDockWidgetArea, self.map_dock)
+        # 主窗默认 481×313；嵌入面板需更宽才不挤住中央控件。
+        window.resize(900, 560)
+        self.map_dock.refresh()
+
+    def _toggle_map_dock(self, checked: bool) -> None:
+        """菜单勾选 → 显示/隐藏嵌入地图面板。"""
+        dock = getattr(self, "map_dock", None)
+        if dock is None:
+            return
+        dock.setVisible(checked)
+        if checked:
+            dock.refresh()
+
+    def _refresh_map_dock(self) -> None:
+        """perform_conversion 成功后刷新嵌入地图面板打点。
+
+        不检查 dock 可见性：隐藏时 update() 只调度重绘不实际绘制，安全；
+        用户重新显隐面板后直接看到最新点，比「隐藏时不更新」更友好。
+        """
+        dock = getattr(self, "map_dock", None)
+        if dock is not None:
+            dock.refresh()
 
     def _load_datum_transforms(self):
         """从 datum_transforms.json 读取用户自定义的 per-ellipsoid +towgs84 值。
@@ -806,6 +859,10 @@ class SignalHandler:
                 # stackedWidget_1 各类下的 stackedWidget_2 均应有命中分支；
                 # 该 else 为保护路径，面向未来面板扩展。
                 self._notify_same_kind_no_op()
+
+            # Phase 4 升级：成功路径末尾刷新嵌入地图面板，使其随每次转换自动打点。
+            # 同类 no-op 分支不修改 last_input/output_geodetic，刷新展示的是上一次状态，无害。
+            self._refresh_map_dock()
 
         except Exception as e:
             QMessageBox.critical(None, "转换错误", f"错误: {str(e)}")

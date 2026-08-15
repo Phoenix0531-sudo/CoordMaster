@@ -18,10 +18,11 @@
 
 from __future__ import annotations
 
-from PySide6.QtCore import QPoint, QRect, Signal
+from PySide6.QtCore import QPoint, QRect, Qt, Signal
 from PySide6.QtGui import QColor, QFont, QPainter, QPen
 from PySide6.QtWidgets import (
     QDialog,
+    QDockWidget,
     QHBoxLayout,
     QLabel,
     QLineEdit,
@@ -44,9 +45,9 @@ class _MapCanvas(QWidget):
 
     point_clicked = Signal(float, float)  # (lon_deg, lat_deg)
 
-    def __init__(self, parent=None):
+    def __init__(self, parent=None, min_size=(480, 300)):
         super().__init__(parent)
-        self.setMinimumSize(480, 300)
+        self.setMinimumSize(*min_size)
         # 点列表：每项 (lon_deg, lat_deg, label, color_name)
         self._points: list[tuple[float, float, str, str]] = []
         self._bg = QColor("#FBFCFD")
@@ -248,3 +249,54 @@ class MapPreviewDialog(QDialog):
         for lon, lat, label, color in pts:
             lines.append(f'<span style="color:{color}">●</span> {label}: ({lon:.4f}, {lat:.4f})')
         self.point_list.setText("<br>".join(lines))
+
+
+class MapPreviewDock(QDockWidget):
+    """嵌入主窗右侧的常驻离线地图预览面板（Phase 4 升级）。
+
+    与 `MapPreviewDialog` 共用 `_MapCanvas`，但不带手动打点控件——它只做一件事：
+    每次 `SignalHandler.perform_conversion` 成功后调 `refresh()`，把最近一次转换里真正
+    写过 lon/lat 的那一側（input/output geodetic）画到嵌在主窗右侧的画布上。
+    零网络 / 零新依赖 / offscreen-CI 友好。由 `SignalHandler._attach_map_dock` 经
+    `QMainWindow.addDockWidget(Qt.RightDockWidgetArea, ...)` 程序期挂入——不动 ui.py
+    （Qt Designer 生成源），与 BatchDialog / DatumTransformDialog 路径一致。
+    """
+
+    def __init__(self, signal_handler, parent=None):
+        super().__init__("嵌入地图", parent)
+        self._sh = signal_handler
+        self.setAllowedAreas(Qt.DockWidgetArea.LeftDockWidgetArea | Qt.DockWidgetArea.RightDockWidgetArea)
+        # 嵌入面板比弹窗更紧凑；仍给一个可用的可读尺寸。
+        self._container = QWidget(self)
+        lay = QVBoxLayout(self._container)
+        lay.setContentsMargins(2, 2, 2, 2)
+        self.canvas = _MapCanvas(min_size=(300, 200))
+        lay.addWidget(self.canvas, 1)
+        self.status = QLabel("尚未转换。先在主面板做一次含大地坐标的转换。")
+        self.status.setStyleSheet("color: #57606A;")
+        self.status.setWordWrap(True)
+        lay.addWidget(self.status)
+        self.setWidget(self._container)
+
+    def refresh(self) -> None:
+        """读 SignalHandler 上 last_input/output_geodetic 并打到画布上。
+
+        被 `SignalHandler.perform_conversion` 成功末尾调用，使嵌入面板随每次转换
+        自动刷新。也由菜单切换显隐后首显时调用一次。
+        """
+        pts: list[tuple[float, float, str, str]] = []
+        inp = getattr(self._sh, "last_input_geodetic", None)
+        out = getattr(self._sh, "last_output_geodetic", None)
+        if inp is not None:
+            lon, lat = inp
+            pts.append((lon, lat, "输入点", "#0969DA"))  # blue
+        if out is not None:
+            lon, lat = out
+            pts.append((lon, lat, "输出点", "#CF222E"))  # red
+        if not pts:
+            self.status.setText("尚未转换。先在主面板做一次含大地坐标的转换。")
+            self.canvas.clear_points()
+            return
+        self.canvas.set_points(pts)
+        out_of_range = [p for p in pts if not (_LON_MIN <= p[0] <= _LON_MAX and _LAT_MIN <= p[1] <= _LAT_MAX)]
+        self.status.setText("部分点超出世界范围已裁剪。" if out_of_range else "已更新到最近一次转换。")

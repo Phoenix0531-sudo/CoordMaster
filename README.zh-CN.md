@@ -9,7 +9,7 @@
   <a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-blue.svg" alt="License: MIT"></a>
   <img src="https://img.shields.io/badge/Python-3.10%2B-blue" alt="Python 3.10+">
   <!-- 测试数量在每次发版时手动维护；发版时更新该数字 -->
-  <img src="https://img.shields.io/badge/tests-105%20passed-brightgreen" alt="测试：105 项通过">
+  <img src="https://img.shields.io/badge/tests-110%20passed-brightgreen" alt="测试：110 项通过">
   <img src="https://img.shields.io/badge/PySide6-6.6%2B-green" alt="PySide6 6.6+">
   <img src="https://img.shields.io/badge/pyproj-3.0%2B-orange" alt="pyproj 3.0+">
 </p>
@@ -75,7 +75,7 @@
 
 ### 地图预览（离线）
 
-**文件 → 地图预览…** 打开一张用 QPainter 自绘的世界经纬网，把最近一次转换中真正写过经纬的点画在真实地理位置上。零网络、零新 pip 依赖，在 CI 的 `QT_QPA_PLATFORM=offscreen` 下完全可跑。输入点（蓝）仅在单点源页为大地坐标时捕获；输出点（红）在任意目标为大地的转换后捕获——所以 ECEF→大地、平面→大地也能在地球上看到答案位置。点击画布把像素反算为 (lon, lat) 并填入手动输入框；手动/点击点可叠加在转换点之上。超界点裁掉，画布坐标用 float 运算保证亚_pixel 精确往返。
+**文件 → 地图预览…** 打开一张用 QPainter 自绘的世界经纬网，把最近一次转换中真正写过经纬的点画在真实地理位置上。零网络、零新 pip 依赖，在 CI 的 `QT_QPA_PLATFORM=offscreen` 下完全可跑。**自 v0.4.0 起同一画布也以常驻 dock 面板的形式嵌入主窗右侧**（`文件 → 嵌入地图面板` 可切换显隐）；每次转换成功后嵌入面板自动刷新，无需打开任何弹窗即可看到最新的输入点（蓝）/输出点（红）。输入点（蓝）仅在单点源页为大地坐标时捕获；输出点（红）在任意目标为大地的转换后捕获——所以 ECEF→大地、平面→大地也能在地球上看到答案位置。点击画布把像素反算为 (lon, lat) 并填入手动输入框；手动/点击点可叠加在转换点之上。超界点裁掉，画布坐标用 float 运算保证亚像素精确往返。
 
 ## 架构
 

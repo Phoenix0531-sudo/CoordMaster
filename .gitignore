@@ -146,3 +146,4 @@ Thumbs.db
 
 # Project specific
 .pytest_out.txt
+.rel_notes.md

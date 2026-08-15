@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.3.1] - 2026-08-15
+
 ### Added
 
 - README (EN + zh): new `release` badge (shields.io `github/v/release`, zero-maintenance, links to /releases/latest) and a `tests: 105 passed` badge in the header badge row.
@@ -17,6 +19,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - CI: new `docker-build` job builds the Dockerfile (no push) on every push / PR, closing the gap that Dockerfile was the only build artifact not verified by CI.
 - `Dockerfile`: COPY now includes the three dialog modules added in v0.2.0/v0.3.0 (`batch_dialog.py`, `datum_dialog.py`, `map_preview.py`); CMD runs an explicit `import core` + on-disk file-existence check for every GUI module so a missing COPY fails the Docker build immediately (the bare `from core import ...` smoke of v0.1.x would have passed even with the dialog modules missing because `signals.py` imports them lazily). CMD does not import PySide6 modules — slim bases keep missing glib/fontconfig shared libs and chasing them one-by-one is brittle; runtime GUI import is already covered by the CI test matrix every push. Also installs `libfontconfig1` + `libglib2.0-0` so the container is closer to GUI-runnable in the future.
+
+
 
 ## [0.3.0] - 2026-08-14
 

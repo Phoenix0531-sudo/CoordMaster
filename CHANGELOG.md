@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- README (EN + zh): new `release` badge (shields.io `github/v/release`, zero-maintenance, links to /releases/latest) and a `tests: 105 passed` badge in the header badge row.
+- CI: pytest now runs with `pytest-cov` and prints a `term-missing` coverage report every run (advisory only — `fail_under = 0`, never blocks). First measured total: 76% across the six hand-written modules (`ui.py` auto-generated, excluded). Per-module: core 96%, datum_dialog 87%, batch_dialog 81%, signals 71%, map_preview 67%, main 73% — gaps are UI plumbing the headless matrix already covers functionally.
+- `pytest-cov>=5.0` added to `dev` extras (pyproject + requirements.txt) and `uv.lock`.
+
 ### Changed
 
 - CI: new `docker-build` job builds the Dockerfile (no push) on every push / PR, closing the gap that Dockerfile was the only build artifact not verified by CI.

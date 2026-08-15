@@ -5,8 +5,11 @@
 
 <p align="center">
   <a href="https://github.com/Phoenix0531-sudo/CoordMaster/actions/workflows/ci.yml"><img src="https://github.com/Phoenix0531-sudo/CoordMaster/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
+  <a href="https://github.com/Phoenix0531-sudo/CoordMaster/releases/latest"><img src="https://img.shields.io/github/v/release/Phoenix0531-sudo/CoordMaster?color=blue&label=release" alt="Latest release"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-blue.svg" alt="License: MIT"></a>
   <img src="https://img.shields.io/badge/Python-3.10%2B-blue" alt="Python 3.10+">
+  <!-- test count is maintained manually at release time; update the number when you ship a release -->
+  <img src="https://img.shields.io/badge/tests-105%20passed-brightgreen" alt="tests: 105 passed">
   <img src="https://img.shields.io/badge/PySide6-6.6%2B-green" alt="PySide6 6.6+">
   <img src="https://img.shields.io/badge/pyproj-3.0%2B-orange" alt="pyproj 3.0+">
 </p>

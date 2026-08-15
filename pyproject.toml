@@ -31,7 +31,7 @@ Homepage = "https://github.com/Phoenix0531-sudo/CoordMaster"
 Issues = "https://github.com/Phoenix0531-sudo/CoordMaster/issues"
 
 [project.optional-dependencies]
-dev = ["pytest>=8.0", "ruff>=0.6"]
+dev = ["pytest>=8.0", "pytest-cov>=5.0", "ruff>=0.6"]
 
 [build-system]
 requires = ["setuptools>=68", "wheel"]
@@ -43,6 +43,25 @@ py-modules = []
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 pythonpath = ["."]
+
+[tool.coverage.run]
+# Measure the hand-written application modules only; ui.py is Qt Designer
+# auto-generated and tests/* is the harness itself.
+source = [
+    "core",
+    "main",
+    "signals",
+    "batch_dialog",
+    "datum_dialog",
+    "map_preview",
+]
+omit = ["ui.py", "tests/*", "*/.venv/*"]
+
+[tool.coverage.report]
+show_missing = true
+skip_covered = false
+# Advisory only — CI prints the report but never fails on a low total.
+fail_under = 0
 
 [tool.ruff]
 line-length = 120

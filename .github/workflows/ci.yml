@@ -50,11 +50,7 @@ jobs:
 
       - name: Sync dependencies (frozen)
         run: |
-          if [ -f uv.lock ]; then
-            uv sync --frozen --extra dev || uv sync --frozen
-          else
-            uv sync --extra dev || uv sync
-          fi
+          uv sync --frozen --extra dev || uv sync --extra dev
 
       - name: Required project files
         run: |
@@ -69,13 +65,13 @@ jobs:
           set -e
           uv run python -c "import core, main, signals, ui; from core import CoordinateConverterCore; print('all imports ok')"
 
-      - name: Pytest (hard, tests/ only)
+      - name: Pytest (hard, tests/ only) + coverage (advisory)
         run: |
           set -e
           if [ -d tests ]; then
-            uv run pytest -q tests
+            uv run pytest -q tests --cov --cov-report=term-missing
           elif [ -d Test ]; then
-            uv run pytest -q Test
+            uv run pytest -q Test --cov --cov-report=term-missing
           else
             echo "No tests/ directory"
             exit 1

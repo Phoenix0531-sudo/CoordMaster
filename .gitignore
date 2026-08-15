@@ -145,3 +145,4 @@ cython_debug/
 Thumbs.db
 
 # Project specific
+.pytest_out.txt

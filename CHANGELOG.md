@@ -5,6 +5,13 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Changed
+
+- CI: new `docker-build` job builds the Dockerfile (no push) on every push / PR, closing the gap that Dockerfile was the only build artifact not verified by CI.
+- `Dockerfile`: COPY now includes the three dialog modules added in v0.2.0/v0.3.0 (`batch_dialog.py`, `datum_dialog.py`, `map_preview.py`); CMD runs an explicit `import core, main, signals, ui, batch_dialog, datum_dialog, map_preview` smoke so a missing COPY fails the Docker build immediately instead of crashing at first File-menu click inside the container.
+
 ## [0.3.0] - 2026-08-14
 
 ### Added

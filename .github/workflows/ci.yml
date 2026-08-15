@@ -86,3 +86,21 @@ jobs:
         run: |
           uv run pip install pip-audit
           uv run pip-audit || true
+
+  # ------------------------------------------------------------------
+  # docker-build: Dockerfile is the only build artifact NOT exercised by
+  # the test matrix above (signals.py imports batch_dialog / datum_dialog /
+  # map_preview lazily inside slot methods, so a missing COPY would pass
+  # the bare-CMD smoke but crash at first menu click in the container).
+  # Build-only (no push) catches missing-file regressions on every push.
+  # ------------------------------------------------------------------
+  docker-build:
+    name: Dockerfile build (no push)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - name: Build image
+        run: docker build -t coordmaster:ci .
+      - name: Run fail-fast import smoke (CMD)
+        run: docker run --rm coordmaster:ci

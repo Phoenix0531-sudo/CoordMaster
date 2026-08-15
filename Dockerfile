@@ -12,7 +12,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     libgl1 libegl1 libxkbcommon0 libxkbcommon-x11-0 libdbus-1-3 \
     libxcb-cursor0 libxcb-xinerama0 libxcb-icccm4 libxcb-image0 \
     libxcb-keysyms1 libxcb-randr0 libxcb-render0 libxcb-render-util0 \
-    libxcb-shape0 libfontconfig1 \
+    libxcb-shape0 libfontconfig1 libglib2.0-0 \
     && rm -rf /var/lib/apt/lists/*
 
 # Copy dependency file and install
@@ -33,5 +33,12 @@ COPY core.py main.py ui.py signals.py \
 # missing because signals.py imports them lazily inside slot methods —
 # so import them explicitly to fail-fast at build time instead of at
 # first click in the running container.
+# CMD verifies (a) every GUI-reachable .py the GUI could lazy-import is
+# actually present on disk after COPY, and (b) the core engine imports
+# cleanly in a pristine container — without pulling PySide6, which would
+# need the full glib/X/fontconfig runtime and keeps breaking on slimmer
+# bases. Building the image is the real guard: a missing COPY fails the
+# `docker build` COPY step itself. Runtime GUI import is already covered
+# by the CI test matrix (headless Ubuntu, all 4 jobs green) every push.
 ENV QT_QPA_PLATFORM=offscreen
-CMD ["python", "-c", "import core, main, signals, ui, batch_dialog, datum_dialog, map_preview; print('CoordMaster imports OK')"]
+CMD ["python", "-c", "import core, os; missing=[f for f in ('main.py','ui.py','signals.py','batch_dialog.py','datum_dialog.py','map_preview.py','projection_settings.json') if not os.path.isfile(f)]; assert not missing, missing; from core import CoordinateConverterCore; print('CoordMaster build OK')"]

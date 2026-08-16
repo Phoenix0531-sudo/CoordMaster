@@ -205,3 +205,143 @@ class CoordinateConverterCore:
             return self.plane_to_geodetic(x, y, source_crs, target_crs)  # (lat, lon)，z 未用
 
         raise ValueError(f"未知坐标 kind 路径: {src_kind} -> {tgt_kind}")
+
+
+# ======================================================================
+# Pure CRS-string builders (module level)
+# ----------------------------------------------------------------------
+# 这些函数以前是 SignalHandler 方法，与 PySide6 绑定。v0.2.0 CLI 需要零 GUI
+# 依赖地复用同一套 CRS 逻辑，所以把它们抽到 core.py 模块级为纯函数，
+# SignalHandler 的同名方法变成薄委托（传 self.datum_transforms）。单一真源，
+# 避免 GUI 与 CLI 出现两份不一致的 CRS 构建逻辑。
+# ======================================================================
+
+# Phase 3 (v0.2.0+): per-ellipsoid 7-param Helmert (+towgs84) defaults。
+# Format string: "dx,dy,dz,rx,ry,rz,s" (metres / arc-seconds / ppm, PROJ convention)。
+# All zeros = identity-to-WGS84 (保留旧隐式行为：Beijing54 / Xian80 以前拿不到
+# +towgs84，pyproj 把到 0,0,0,0,0,0,0 看作相同)。
+DEFAULT_DATUM_TRANSFORMS = {
+    "WGS84": "0,0,0,0,0,0,0",
+    "CGCS2000": "0,0,0,0,0,0,0",
+    "北京54": "0,0,0,0,0,0,0",
+    "国家80": "0,0,0,0,0,0,0",
+}
+
+# Ellipsoid geometry constants (semi-major a, reciprocal flattening 1/f) used by
+# the uniform '+a=... +rf=... +towgs84=...' ellipsoid fragment。单个真源。
+ELLIPSOID_GEOM = {
+    "WGS84": "+a=6378137 +rf=298.257223563",
+    "CGCS2000": "+a=6378137 +rf=298.257222101",
+    "北京54": "+a=6378245 +rf=298.3",
+    "国家80": "+a=6378140 +rf=298.257",
+}
+
+# ProjectionDialog 的投影类型长名 → 主面板 combo 用的短名。
+LONG_TO_SHORT_PROJECTION = {
+    "Gauss-Krüger Projection 3": "Gauss-Krüger-3",
+    "Gauss-Krüger Projection 6": "Gauss-Krüger-6",
+}
+
+# stackedWidget 页索引 → 坐标类型 kind。fail-fast：不会用 .get() 默认“plane”
+# 默默兜底（那正是 P0 #5 静默错）。新加页必须显式在此登记。
+KIND_BY_STACK_INDEX = {0: "ecef", 1: "geodetic", 2: "plane"}
+
+# 哨兵：调用方未传 datum_transforms 时用 DEFAULT_DATUM_TRANSFORMS。
+# 不能用 None 默认参数（会在 WGS84 datum 判定里与“合法 None 值”歧义）。
+_DEFAULT_DATUM = object()
+
+
+def normalize_projection_params_keys(params_dict):
+    """把 ProjectionDialog.get_projection() 返回的长名键转成短名键。
+
+    不在映射里的键（UTM / EPSG 3857 / Custom CRS）原名保留：长短名一致。
+    返回新 dict，不修改输入。
+    """
+    return {LONG_TO_SHORT_PROJECTION.get(k, k): v for k, v in params_dict.items()}
+
+
+def kind_for_stack_index(idx):
+    """页索引 → kind。未知索引 raise ValueError，fail-fast 不默 getline。"""
+    try:
+        return KIND_BY_STACK_INDEX[int(idx)]
+    except (KeyError, ValueError, TypeError) as exc:
+        raise ValueError(
+            f"未知 stackedWidget 页索引 {idx!r}；请同步更新 core.KIND_BY_STACK_INDEX。"
+            f" 当前已注册: {sorted(KIND_BY_STACK_INDEX)}"
+        ) from exc
+
+
+def ellipsoid_proj_string(ellipsoid, datum_transforms=_DEFAULT_DATUM):
+    """返回椭球 PROJ 片段，如 '+a=6378245 +rf=298.3 +towgs84=0,0,0,0,0,0,0'。
+
+    Single source for every ellipsoid。WGS84 默认值走 '+datum=WGS84' 短式（保留
+    pyproj 的 WGS84 hub 识别）：验证表明用显式 '+a=.../rf=.../+towgs84=0' 写
+    出的 WGS84 目标，会让源 CRS 的非零 +towgs84 helmert 静默不执行——跨 datum
+    位移塌陷为 0。这是因为 PROJ 利用 '+datum=WGS84' 标识来识别「这是真 WGS84
+    hub, 源 helmert 可路由到我」。用户设非默认值 Wgs84 时则回退为显式形式。
+    """
+    if ellipsoid not in ELLIPSOID_GEOM:
+        raise ValueError(f"未知的椭球名称: {ellipsoid}")
+    datum = DEFAULT_DATUM_TRANSFORMS if datum_transforms is _DEFAULT_DATUM else datum_transforms
+    towgs84 = datum.get(ellipsoid, "0,0,0,0,0,0,0")
+    if ellipsoid == "WGS84" and towgs84 == DEFAULT_DATUM_TRANSFORMS["WGS84"]:
+        return "+datum=WGS84"
+    return f"{ELLIPSOID_GEOM[ellipsoid]} +towgs84={towgs84}"
+
+
+def crs_for_kind(ellipsoid, kind, projection=None, params=None, datum_transforms=_DEFAULT_DATUM):
+    """根据 kind 生成完整 PROJ CRS 字符串。
+
+    kind: 'geodetic' | 'ecef' | 'plane'
+      geodetic: +proj=longlat ...
+      ecef:     +proj=geocent ...
+      plane:    走 crs_definition(ellipsoid, projection, params)
+
+    这是 P0 #5 的核心修复：源/目标必须用与各自坐标类型一致的 CRS，不能用平面
+    CRS 填 geodetic/ecef 槽位（会让 Transformer 看到源==目标后做恒等映射）。
+    """
+    ellipsoid_proj = ellipsoid_proj_string(ellipsoid, datum_transforms)
+    if kind == "geodetic":
+        return f"+proj=longlat {ellipsoid_proj} +vunits=m +no_defs"
+    if kind == "ecef":
+        return f"+proj=geocent {ellipsoid_proj} +units=m +no_defs"
+    if kind == "plane":
+        return crs_definition(ellipsoid, projection, params, datum_transforms)
+    raise ValueError(f"未知坐标类型: {kind}")
+
+
+def crs_definition(ellipsoid, projection, params=None, datum_transforms=_DEFAULT_DATUM):
+    """根据椭球 + 投影类型 + 参数生成平面投影 PROJ CRS 字符串。"""
+    if params is None:
+        params = {}
+    ellipsoid_proj = ellipsoid_proj_string(ellipsoid, datum_transforms)
+
+    if projection == "Gauss-Krüger-3":
+        central_meridian = params.get("central_meridian", 105)
+        return (
+            f"+proj=tmerc +lat_0=0 +lon_0={central_meridian} +k=1 +x_0=500000 +y_0=0 {ellipsoid_proj} +units=m +no_defs"
+        )
+    if projection == "Gauss-Krüger-6":
+        central_meridian = params.get("central_meridian", 108)
+        return (
+            f"+proj=tmerc +lat_0=0 +lon_0={central_meridian} +k=1 +x_0=500000 +y_0=0 {ellipsoid_proj} +units=m +no_defs"
+        )
+    if projection == "UTM":
+        zone = params.get("zone", 50)
+        hemisphere = params.get("hemisphere", "north")
+        # 兼容 ProjectionDialog 的全词 (northern/southern) 与早期缩写 (north/south)。
+        hemisphere_flag = "+south" if hemisphere in ("south", "southern") else "+north"
+        return f"+proj=utm +zone={zone} {hemisphere_flag} {ellipsoid_proj} +units=m +no_defs"
+    if projection == "EPSG 3857":
+        R = params.get("R", 6378137)
+        return f"+proj=merc +a={R} +b={R} +lat_ts=0.0 +lon_0=0.0 +x_0=0 +y_0=0 +k=1.0 +units=m +no_defs"
+    if projection == "Custom CRS":
+        crs_string = params.get("crs_string", "").strip()
+        if not crs_string:
+            raise ValueError("Custom CRS 未输入字符串")
+        try:
+            pyproj.CRS.from_user_input(crs_string)
+        except Exception as exc:
+            raise ValueError(f"Custom CRS 解析失败: {crs_string!r}: {exc}") from exc
+        return crs_string
+    raise ValueError(f"未知的投影类型: {projection}")

@@ -60,8 +60,9 @@ omit = ["ui.py", "tests/*", "*/.venv/*"]
 [tool.coverage.report]
 show_missing = true
 skip_covered = false
-# Advisory only — CI prints the report but never fails on a low total.
-fail_under = 0
+# v0.4 阶段确立的基线：总覆盖率必须 >= 85%，否则 CI 失败。
+# 当前实测 88%（signals 96%, core 93%, map_preview 77%, batch_dialog 81%）。
+fail_under = 85
 
 [tool.ruff]
 line-length = 120

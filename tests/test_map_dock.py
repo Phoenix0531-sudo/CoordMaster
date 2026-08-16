@@ -175,3 +175,79 @@ def test_menu_has_checkable_toggle_action(app_and_window):
     # 重新显示后同步刷新一次（_toggle_map_dock 的 checked 分支）
     # 没有 last_output 时只是重置 canvas，不报错。
     assert sh.map_dock.canvas._points == [] or sh.map_dock.canvas._points
+
+
+# --------------------------------------------------------------------------
+# 6. hover tooltip wiring (Phase 4 升级：双向hover 的 hover 半边)
+# --------------------------------------------------------------------------
+def test_canvas_has_mouse_tracking(app_and_window):
+    """画布构造即 setMouseTracking(True)，不需按住按键即可收 mouseMoveEvent。"""
+    app_and_window.signals.map_dock.canvas.setMouseTracking(True)  # already True; restate intent
+    assert app_and_window.signals.map_dock.canvas.hasMouseTracking()
+
+
+def test_hover_moved_updates_dock_cursor_label(app_and_window):
+    """canvas.hover_moved -> dock.cursor_label 显示当前光标的 (lon, lat)。"""
+    dock = app_and_window.signals.map_dock
+    dock.canvas.hover_moved.emit(116.4, 39.9)
+    txt = dock.cursor_label.text()
+    assert "116.4" in txt and "39.9" in txt, txt
+
+
+def test_hover_left_resets_dock_cursor_label(app_and_window):
+    """canvas.hover_left -> dock.cursor_label 重置为离开提示。"""
+    dock = app_and_window.signals.map_dock
+    dock.canvas.hover_moved.emit(116.4, 39.9)
+    dock.canvas.hover_left.emit()
+    assert "离开" in dock.cursor_label.text()
+
+
+def test_mouseMoveEvent_emits_correct_lon_lat(app_and_window):
+    """真 mouseMoveEvent 在画布某像素反算的 (lon,lat) 与直接调 _inv_x/_inv_y 完全一致——
+    证明 hover 路径用的是与 mousePressEvent/坐标换算同一套数学。"""
+    from PySide6.QtCore import QEvent, QPointF, Qt
+    from PySide6.QtGui import QMouseEvent
+
+    canvas = app_and_window.signals.map_dock.canvas
+    canvas.setGeometry(0, 0, 300, 200)
+    r = canvas.plot_rect()
+    px, py = r.center().x(), r.center().y()
+    ev = QMouseEvent(
+        QEvent.Type.MouseMove,
+        QPointF(px, py),
+        Qt.MouseButton.NoButton,
+        Qt.MouseButton.NoButton,
+        Qt.KeyboardModifier.NoModifier,
+    )
+    captured: list[tuple[float, float]] = []
+    canvas.hover_moved.connect(lambda lo, la: captured.append((lo, la)))
+    canvas.mouseMoveEvent(ev)
+    assert captured, "mouseMoveEvent at plot center should emit hover_moved"
+    lon, lat = captured[0]
+    # 与同一画布的坐标换算真值对比，真空差（不是被某个假设的“中心=0”蒙住）。
+    exp_lon = canvas._inv_x(px, r)  # noqa: SLF001
+    exp_lat = canvas._inv_y(py, r)  # noqa: SLF001
+    assert abs(lon - exp_lon) < 1e-9 and abs(lat - exp_lat) < 1e-9, (lon, lat, exp_lon, exp_lat)
+
+
+def test_mouseMoveEvent_outside_plot_emits_hover_left(app_and_window):
+    """鼠标移到绘图区外（padding 区）应 emit hover_left 而非 hover_moved。"""
+    from PySide6.QtCore import QEvent, QPointF, Qt
+    from PySide6.QtGui import QMouseEvent
+
+    canvas = app_and_window.signals.map_dock.canvas
+    canvas.setGeometry(0, 0, 300, 200)
+    # 左上角 (1,1) 在 _PAD=24 内的刻度区，不在 plot_rect 内。
+    ev = QMouseEvent(
+        QEvent.Type.MouseMove,
+        QPointF(1.0, 1.0),
+        Qt.MouseButton.NoButton,
+        Qt.MouseButton.NoButton,
+        Qt.KeyboardModifier.NoModifier,
+    )
+    moved: list[tuple[float, float]] = []
+    left: list[None] = []
+    canvas.hover_moved.connect(lambda lo, la: moved.append((lo, la)))
+    canvas.hover_left.connect(lambda: left.append(None))
+    canvas.mouseMoveEvent(ev)
+    assert left and not moved

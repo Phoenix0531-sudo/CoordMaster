@@ -21,7 +21,18 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
-from core import CoordinateConverterCore
+from core import (
+    CoordinateConverterCore,
+)
+from core import (
+    crs_definition as _core_crs_definition,
+)
+from core import (
+    crs_for_kind as _core_crs_for_kind,
+)
+from core import (
+    ellipsoid_proj_string as _core_ellipsoid_proj_string,
+)
 
 # stackedWidget_1 / stackedWidget_2 页面索引 -> 坐标类型 kind 的单一真源。
 # 必须与 ui 中两个 stackedWidget 的页面顺序严格对齐：
@@ -441,7 +452,7 @@ class ProjectionDialog(QDialog):
         QMessageBox.information(
             self,
             "Validate ✓",
-            f"PROJ 解析成功：\n  type: {crs.type_name}\n  axis: {len(crs)}\n  原始: {text}",
+            f"PROJ 解析成功：\n  type: {crs.type_name}\n  axis: {len(crs.axis_info)}\n  原始: {text}",
         )
 
     def get_projection(self):
@@ -531,6 +542,33 @@ class SignalHandler:
         # 与上面弹窗 MapPreviewDialog 共享 _MapCanvas。程序期 addDockWidget 不动
         # ui.py。每次 perform_conversion 成功后 _refresh_map_dock() 自动打点。
         self._attach_map_dock()
+        # P0 修复：平面源页 input_PCS 只设计了 x/y 两个输入（lineEdit_9/10），
+        # 但 perform_conversion 读 self.ui.lineEdit_11 作高程 h —— 缺该字段时 GUI 选
+        # 「平面坐标」作源点会 AttributeError 直接崩。ui.py 是 Designer 生成不可改，
+        # 这里程序期补一个高程输入行到 input_PCS 页面，并 setattr 让 perform_conversion
+        # 的 attr 访问路径能取到。默认 "0" 与此前隐式期望一致。
+        self._inject_plane_height_field()
+
+    def _inject_plane_height_field(self):
+        """给平面源页 input_PCS 补一个「高程 h(m)」输入行。
+
+        ui.py 的 input_PCS 只放了 lineEdit_9(x) / lineEdit_10(y)，没有高程字段；
+        但 perform_conversion 读 self.ui.lineEdit_11 作 h。我们程序期建一个
+        QLabel + QLineEdit，setObjectName("lineEdit_11") 并 setattr 到 self.ui，
+        加到 input_PCS 的 verticalLayout_7。默认 "0" —— 平面坐标无高程时取 0 恰好
+        与之前隐式期望一致，避免老调用者拿到空字符串 float() 崩。
+        """
+        page = self.ui.input_PCS
+        row = QHBoxLayout()
+        lbl = QLabel("高程 h(m):", page)
+        edit = QLineEdit(page)
+        edit.setObjectName("lineEdit_11")
+        edit.setText("0")
+        row.addWidget(lbl)
+        row.addWidget(edit)
+        self.ui.verticalLayout_7.addLayout(row)
+        # 让 self.ui.lineEdit_11 这个 attr 访问路径能取到（与 setupUi 显式赋同名）。
+        setattr(self.ui, "lineEdit_11", edit)
 
     def show_batch_dialog(self):
         """打开批量 CSV 转换对话框（Phase 2）。"""
@@ -626,26 +664,13 @@ class SignalHandler:
                 self.datum_transforms[name] = vals
 
     def _ellipsoid_proj_string(self, ellipsoid):
-        """返回椭球 PROJ 片段，如 '+a=6378245 +rf=298.3 +towgs84=0,0,0,0,0,0,0'。
+        """返回椭球 PROJ 片段（委托 core.ellipsoid_proj_string：单一真源）。
 
-        Single source for every ellipsoid. WGS84 默认值走 '+datum=WGS84' 短式（保留
-        pyproj 的 WGS84 hub 识别）：验证表明一个用显式 '+a=.../rf=.../+towgs84=0'
-        写出的 WGS84 目标，会让源 CRS 的非零 +towgs84 helmert 静默不执行——跨 datum
-        位移塌陷为 0。这是因为 PROJ 利用 '+datum=WGS84' 标识来识别「这是真 WGS84
-        hub, 源 helmert 可路由到我」。用户在 DatumTransformDialog 里设非默认值 Wgs84
-        时则回退为显式 +a/+rf/+towgs84 形式，使 7 参数至少能进 CRS 字符串与点转换
-        中表现出系统性的偏移。
+        getattr 防护 datum_transforms：测试里 SignalHandler.__new__() 跳过 __init__
+        时不崩溃——传 _DEFAULT_DATUM_TRANSFORMS 底线。WGS84 默认走 '+datum=WGS84'
+        短式以保留 pyproj 的 WGS84 hub 路由（详见 core.ellipsoid_proj_string）。
         """
-        if ellipsoid not in _ELLIPSOID_GEOM:
-            raise ValueError(f"未知的椭球名称: {ellipsoid}")
-        # getattr 防护：测试场景下 SignalHandler.__new__() 跳过 __init__ 时不崩溃。
-        datum = getattr(self, "datum_transforms", _DEFAULT_DATUM_TRANSFORMS)
-        towgs84 = datum.get(ellipsoid, "0,0,0,0,0,0,0")
-        if ellipsoid == "WGS84" and towgs84 == _DEFAULT_DATUM_TRANSFORMS["WGS84"]:
-            # 默认情况：写 '+datum=WGS84'。pyproj 看到 +datum=WGS84 后才把源 CRS 的
-            # +towgs84 helmert 路由过去；否则会出现源 helmert 不生效的静默错。
-            return "+datum=WGS84"
-        return f"{_ELLIPSOID_GEOM[ellipsoid]} +towgs84={towgs84}"
+        return _core_ellipsoid_proj_string(ellipsoid, getattr(self, "datum_transforms", _DEFAULT_DATUM_TRANSFORMS))
 
     def show_projection_dialog(self):
         dialog = ProjectionDialog(self)
@@ -683,96 +708,24 @@ class SignalHandler:
         self.ui.stackedWidget_2.setCurrentIndex(2)  # 切换到“平面坐标”页面
 
     def get_crs_for_kind(self, ellipsoid, kind, projection, params=None):
-        """根据坐标类型 kind 生成完全的 PROJ CRS 字符串。
+        """根据坐标类型 kind 生成完整 PROJ CRS 字符串（委托 core.crs_for_kind：单一真源）。
 
         kind: 'geodetic' | 'ecef' | 'plane'
-        - geodetic: +proj=longlat ... (源/目标为大地经纬高坐标)
-        - ecef:     +proj=geocent ... (源/目标为 ECEF 空间直角坐标)
-        - plane:    走原 get_crs_definition(...) 生成平面投影 CRS
-
-        这旷修复 P0 #5: perform_conversion 之前无论坐标类型如何都调
-        get_crs_definition (平面 CRS) 充塞 geodetic/ecef 些槽位，
-        导致 geodetic_to_plane 返回原样 lat/lon 作为平面坐标 (Transformer
-        看到源是 plane CRS 同 target CRS 后变成恒等映射)，同为害及
-        geodetic_to_ecef / plane_to_ecef 的几何意义。
+        详见 core.crs_for_kind——P0 #5 的核心修复：源/目标必须用与各自坐标类型一致的 CRS。
         """
-        ellipsoid_proj = self._ellipsoid_proj_string(ellipsoid)
-
-        if kind == "geodetic":
-            return f"+proj=longlat {ellipsoid_proj} +vunits=m +no_defs"
-        if kind == "ecef":
-            return f"+proj=geocent {ellipsoid_proj} +units=m +no_defs"
-        if kind == "plane":
-            return self.get_crs_definition(ellipsoid, projection, params)
-        raise ValueError(f"未知坐标类型: {kind}")
+        return _core_crs_for_kind(
+            ellipsoid, kind, projection, params, getattr(self, "datum_transforms", _DEFAULT_DATUM_TRANSFORMS)
+        )
 
     def get_crs_definition(self, ellipsoid, projection, params=None):
+        """根据椭球 + 投影 + 参数生成平面投影 PROJ CRS（委托 core.crs_definition：单一真源）。
+
+        详见 core.crs_definition。DatumTransformDialog 改 datum_transforms 后
+        下次调用自然读取新值。
         """
-        根据用户选择的椭球和投影类型动态生成 PROJ CRS 定义。
-        :param ellipsoid: 用户选择的椭球名称 (如 "WGS84")。
-        :param projection: 用户选择的投影类型 (如 "Gauss-Krüger-3", "UTM", "EPSG 3857")。
-        :param params: 投影类型所需的额外参数，如 'zone'、'hemisphere' 或 'central_meridian' 等。
-        :return: PROJ 字符串。
-        """
-        # 如果没有提供 params 参数，则初始化为空字典
-        if params is None:
-            params = {}
-
-        # 椭球参数映射：+datum=CGCS2000 在当前 PROJ 中不被识别（CRSError: Unknown value
-        # for datum），改用显式椭球参数 + towgs84=0,0,0（CGCS2000 与 WGS84 实现差异 < cm 级）。
-        # Phase 3：统一走 self._ellipsoid_proj_string（单一真源），用户自定义的 7 数
-        # Helmert 值不再在此处重新设置——DatumTransformDialog 更改 datum_transforms
-        # 后下次 get_crs_definition 调用自然读取新值。
-        ellipsoid_proj = self._ellipsoid_proj_string(ellipsoid)
-
-        # 根据投影类型生成 PROJ 定义
-        if projection == "Gauss-Krüger-3":
-            # 高斯-克吕格投影 (3度带)
-            central_meridian = params.get("central_meridian", 105)  # 使用params中的中央经线，若没有则使用默认值
-            return (
-                f"+proj=tmerc +lat_0=0 +lon_0={central_meridian} "
-                f"+k=1 +x_0=500000 +y_0=0 {ellipsoid_proj} +units=m +no_defs"
-            )
-
-        elif projection == "Gauss-Krüger-6":
-            # 高斯-克吕格投影 (6度带)
-            central_meridian = params.get("central_meridian", 108)  # 使用params中的中央经线，若没有则使用默认值
-            return (
-                f"+proj=tmerc +lat_0=0 +lon_0={central_meridian} "
-                f"+k=1 +x_0=500000 +y_0=0 {ellipsoid_proj} +units=m +no_defs"
-            )
-
-        elif projection == "UTM":
-            # UTM 投影
-            zone = params.get("zone", 50)  # 使用params中的带号，若没有则使用默认值
-            # ProjectionDialog 里 hemisphere_combo 用 "northern"/"southern"（全词），
-            # 早期代码这里比的是 "north"（缩写），两者不等时会错走 +south 默认分支，
-            # 把北半球点映射到南半球，造成数百万米偏移。统一兼容两种写法。
-            hemisphere = params.get("hemisphere", "north")
-            hemisphere_flag = "+south" if hemisphere in ("south", "southern") else "+north"
-            return f"+proj=utm +zone={zone} {hemisphere_flag} {ellipsoid_proj} +units=m +no_defs"
-
-        elif projection == "EPSG 3857":
-            # EPSG 3857 投影 (Web Mercator)
-            R = params.get("R", 6378137)  # 使用params中的地球半径，默认为6378137
-            return f"+proj=merc +a={R} +b={R} +lat_ts=0.0 +lon_0=0.0 +x_0=0 +y_0=0 +k=1.0 +units=m +no_defs"
-
-        elif projection == "Custom CRS":
-            # Custom CRS：用户在 ProjectionDialog 里填入完整 EPSG / PROJ 字符串，透传给 pyproj。
-            # 空值 fail-fast：否则 Transformer.from_crs 哀到 source == target 的恒等映射会让任意同类
-            # 转换静默返回原值 —— 与 P0 #5 是同类静默错。
-            crs_string = params.get("crs_string", "").strip()
-            if not crs_string:
-                raise ValueError("Custom CRS 未输入字符串；请在“投影”对话框里填入并保存")
-            try:
-                pyproj.CRS.from_user_input(crs_string)
-            except Exception as exc:
-                raise ValueError(f"Custom CRS 解析失败: {crs_string!r}: {exc}") from exc
-            return crs_string
-
-        # 如果有其他投影类型，可以继续添加 elif 分支
-        else:
-            raise ValueError(f"未知的投影类型: {projection}")
+        return _core_crs_definition(
+            ellipsoid, projection, params, getattr(self, "datum_transforms", _DEFAULT_DATUM_TRANSFORMS)
+        )
 
     def perform_conversion(self):
         try:

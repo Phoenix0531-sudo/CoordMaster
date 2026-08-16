@@ -65,7 +65,7 @@ jobs:
           set -e
           uv run python -c "import core, main, signals, ui; from core import CoordinateConverterCore; print('all imports ok')"
 
-      - name: Pytest (hard, tests/ only) + coverage (advisory)
+      - name: Pytest (hard, tests/ only) + coverage (gate at 85%)
         run: |
           set -e
           if [ -d tests ]; then

@@ -7,6 +7,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- **P0: 平面坐标作源点的转换在 GUI 中崩溃** — `input_PCS` 平面源页只设计了 `lineEdit_9`(x) / `lineEdit_10`(y) 两个输入，但 `perform_conversion` 读取不存在的 `self.ui.lineEdit_11` 作为高程 h，导致在 GUI 里选「平面坐标 → 空间直角坐标 / 大地坐标」时直接 `AttributeError`。修复：在 `SignalHandler.__init__` 里程序期注入一个「高程 h(m):」输入行（`QLineEdit` + `QLabel`），`setObjectName("lineEdit_11")` 并 `setattr` 到 `self.ui`，加到 `input_PCS` 的 `verticalLayout_7`，默认 `"0"`。不改动 `ui.py`（Qt Designer 生成），与 batch/datum/map-dock 的程序期注入同路径。
+- **P1: 「Validate」自定义 CRS 按钮崩溃** — `_validate_custom_crs` 在成功分支调用 `len(crs)`，但 `pyproj.CRS` 对象没有 `__len__`，抛 `TypeError`（且在 try/except 之外，走到 GUI 层）。改为 `len(crs.axis_info)` 输出正确的轴数。
+
+### Changed
+
+- **覆盖率从 advisory 升为 CI 门槛** — `[tool.coverage.report] fail_under` 从 `0` 改为 `85`；CI 的 pytest 步骤注释从 “coverage (advisory)” 改为 “coverage (gate at 85%)”。跌破 85% 即 CI 失败，防止回归静默下滑。当前实测 88.14%（signals 96%, core 93%, map_preview 77%, batch_dialog 81%）。
+
+### Added
+
+- `tests/test_projection_dialog_gui.py`（17 个测试）：覆盖 `ProjectionDialog` 的交互方法 — `calculate_central_meridian`（GK3/GK6/UTM 三套公式 + 非数字 / 超范围 / 非正数守卫）、`on_projection_button_click`（UTM / GK / EPSG 3857 / Custom CRS 四个分支的字段启用与页面切换）、`save_settings` / `load_settings` JSON 往返与缺文件 / 损坏文件 fallback、`_validate_custom_crs` 有效 / 空 / 无效三分支、`closeEvent` 委托保存。总量测试从 131 增至 148，`signals.py` 覆盖率从 75% 升至 96%。
+- 本次会话早前已完成的 `cli.py`（无 PySide6 依赖的 CLI 单点 / 批量转换）与 `tests/test_cli.py`（8 个测试）、`tests/test_perform_conversion_all_paths.py`（6 条 UI 转换路径端到端）一同纳入暂存提交，`signals.py`/`core.py` 的 CRS 构建函数此前已抽取到 `core.py` 模块级供 CLI 复用。
+
 ## [0.4.0] - 2026-08-15
 
 ### Added

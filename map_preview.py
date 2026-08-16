@@ -44,10 +44,16 @@ class _MapCanvas(QWidget):
     """QPainter 自绘经纬网 + 点。纯离线，无网络无字体外依赖。"""
 
     point_clicked = Signal(float, float)  # (lon_deg, lat_deg)
+    # Phase 4 升级：鼠标 hover 时把当前像素反算的 (lon, lat) 发出去，补完
+    # v0.2.0 承诺的「双向 hover 地图」里 hover 这半边（之前只有 click 反算填输入框）。
+    hover_moved = Signal(float, float)  # (lon_deg, lat_deg) under cursor
+    hover_left = Signal()  # 鼠标离开画布绘图区
 
     def __init__(self, parent=None, min_size=(480, 300)):
         super().__init__(parent)
         self.setMinimumSize(*min_size)
+        # 开全局鼠标追踪：不需按住按键即收 mouseMoveEvent，hover 才能实时反算 lon/lat。
+        self.setMouseTracking(True)
         # 点列表：每项 (lon_deg, lat_deg, label, color_name)
         self._points: list[tuple[float, float, str, str]] = []
         self._bg = QColor("#FBFCFD")
@@ -112,6 +118,20 @@ class _MapCanvas(QWidget):
         lon = self._inv_x(event.pos().x(), rect)
         lat = self._inv_y(event.pos().y(), rect)
         self.point_clicked.emit(lon, lat)
+
+    def mouseMoveEvent(self, event) -> None:
+        """hover：把光标所在像素反算为 (lon, lat) 并发出，供面板状态行实时显示。"""
+        rect = self.plot_rect()
+        pos = event.position().toPoint() if hasattr(event, "position") else event.pos()
+        if not rect.contains(pos):
+            self.hover_left.emit()
+            return
+        lon = self._inv_x(pos.x(), rect)
+        lat = self._inv_y(pos.y(), rect)
+        self.hover_moved.emit(lon, lat)
+
+    def leaveEvent(self, _event) -> None:  # noqa: D401
+        self.hover_left.emit()
 
     # --- 坐标换算 ---------------------------------------------------------
     def plot_rect(self) -> QRect:
@@ -178,12 +198,18 @@ class MapPreviewDialog(QDialog):
         self.point_list = QLabel("（无）")
         self.point_list.setWordWrap(True)
         side.addWidget(self.point_list, 1)
+        # 鼠标 hover 实时坐标行（Phase 4 升级）。
+        self.cursor_label = QLabel("移动鼠标到画布查看坐标…")
+        self.cursor_label.setStyleSheet("color: #0969DA;")
+        side.addWidget(self.cursor_label)
 
         self.status = QLabel("")
         self.status.setStyleSheet("color: #57606A;")
         side.addWidget(self.status)
 
         self.canvas.point_clicked.connect(self._on_canvas_click)
+        self.canvas.hover_moved.connect(self._on_hover_moved)
+        self.canvas.hover_left.connect(self._on_hover_left)
 
     # --- 槽 ----------------------------------------------------------------
     def _on_plot_manual(self) -> None:
@@ -199,6 +225,12 @@ class MapPreviewDialog(QDialog):
         self.lon_edit.setText(f"{lon:.4f}")
         self.lat_edit.setText(f"{lat:.4f}")
         self._append_point(lon, lat, "点击点", "#1A7F37")
+
+    def _on_hover_moved(self, lon: float, lat: float) -> None:
+        self.cursor_label.setText(f"光标：lon {lon:.4f}°, lat {lat:.4f}°")
+
+    def _on_hover_left(self) -> None:
+        self.cursor_label.setText("光标已离开画布")
 
     def _on_clear(self) -> None:
         self.canvas.clear_points()
@@ -276,7 +308,13 @@ class MapPreviewDock(QDockWidget):
         self.status.setStyleSheet("color: #57606A;")
         self.status.setWordWrap(True)
         lay.addWidget(self.status)
+        # 鼠标 hover 实时坐标行（Phase 4 升级）。
+        self.cursor_label = QLabel("移动鼠标到画布查看坐标…")
+        self.cursor_label.setStyleSheet("color: #0969DA;")
+        lay.addWidget(self.cursor_label)
         self.setWidget(self._container)
+        self.canvas.hover_moved.connect(self._on_hover_moved)
+        self.canvas.hover_left.connect(self._on_hover_left)
 
     def refresh(self) -> None:
         """读 SignalHandler 上 last_input/output_geodetic 并打到画布上。
@@ -300,3 +338,9 @@ class MapPreviewDock(QDockWidget):
         self.canvas.set_points(pts)
         out_of_range = [p for p in pts if not (_LON_MIN <= p[0] <= _LON_MAX and _LAT_MIN <= p[1] <= _LAT_MAX)]
         self.status.setText("部分点超出世界范围已裁剪。" if out_of_range else "已更新到最近一次转换。")
+
+    def _on_hover_moved(self, lon: float, lat: float) -> None:
+        self.cursor_label.setText(f"光标：lon {lon:.4f}°, lat {lat:.4f}°")
+
+    def _on_hover_left(self) -> None:
+        self.cursor_label.setText("光标已离开画布")

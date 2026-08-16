@@ -236,3 +236,56 @@ def test_show_map_preview_bubbles_captured_point_through(app_and_window):
     assert len(pts) == 1
     assert pts[0][:2] == (116.4, 39.9)
     assert pts[0][3] == "#0969DA"
+
+
+# --------------------------------------------------------------------------
+# 9. hover tooltip wiring on the dialog (Phase 4 升级)
+# --------------------------------------------------------------------------
+def test_dialog_hover_moved_updates_cursor_label(app_and_window):
+    """dialog canvas.hover_moved -> cursor_label 显示当前 (lon, lat)。"""
+    import map_preview
+
+    sh = app_and_window.signals
+    sh.last_input_geodetic = (116.4, 39.9)
+    sh.last_output_geodetic = None
+    constructed = {}
+
+    def fake_exec(self):
+        constructed["dlg"] = self
+        return 0
+
+    original = map_preview.MapPreviewDialog.exec
+    map_preview.MapPreviewDialog.exec = fake_exec
+    try:
+        app_and_window.signals.show_map_preview()
+    finally:
+        map_preview.MapPreviewDialog.exec = original
+
+    dlg = constructed["dlg"]
+    dlg.canvas.hover_moved.emit(116.4, 39.9)
+    assert "116.4" in dlg.cursor_label.text() and "39.9" in dlg.cursor_label.text()
+    dlg.canvas.hover_left.emit()
+    assert "离开" in dlg.cursor_label.text()
+
+
+def test_dialog_canvas_has_mouse_tracking(app_and_window):
+    """MapPreviewDialog 的画布也开启了全局鼠标追踪。"""
+    import map_preview
+
+    sh = app_and_window.signals
+    sh.last_input_geodetic = None
+    sh.last_output_geodetic = None
+    constructed = {}
+
+    def fake_exec(self):
+        constructed["dlg"] = self
+        return 0
+
+    original = map_preview.MapPreviewDialog.exec
+    map_preview.MapPreviewDialog.exec = fake_exec
+    try:
+        app_and_window.signals.show_map_preview()
+    finally:
+        map_preview.MapPreviewDialog.exec = original
+
+    assert constructed["dlg"].canvas.hasMouseTracking()

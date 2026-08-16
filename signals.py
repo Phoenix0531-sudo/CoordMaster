@@ -569,6 +569,40 @@ class SignalHandler:
         self.ui.verticalLayout_7.addLayout(row)
         # 让 self.ui.lineEdit_11 这个 attr 访问路径能取到（与 setupUi 显式赋同名）。
         setattr(self.ui, "lineEdit_11", edit)
+        # i18n (v0.4): 设置 → 语言/Language 子菜单，带 EN/ZH 两个 checkable action。
+        # ui.py 不可改，这里程序期 addMenu 到 self.ui.menu_2（设置菜单）。
+        # 默认跟随系统 locale 或持久化的 language.json；用户切换后立即 apply_language。
+        self._current_lang = "zh"
+        self._wire_language_menu()
+        from i18n import apply_language, load_pref
+
+        self._current_lang = load_pref()
+        apply_language(self.ui, self._current_lang)
+
+    def _wire_language_menu(self):
+        """在「设置」菜单末尾加一个「语言/Language」子菜单，含 EN/ZH 两个 checkable 项。"""
+        from PySide6.QtGui import QAction
+
+        from i18n import apply_language, save_pref
+
+        settings_menu = self.ui.menu_2
+        lang_menu = settings_menu.addMenu("语言/Language")
+        act_en = QAction("English", lang_menu, checkable=True)
+        act_zh = QAction("中文", lang_menu, checkable=True)
+        lang_menu.addAction(act_en)
+        lang_menu.addAction(act_zh)
+
+        def _set(lang, checked_act):
+            self._current_lang = lang
+            apply_language(self.ui, lang)
+            act_en.setChecked(lang == "en")
+            act_zh.setChecked(lang == "zh")
+            save_pref(lang)
+
+        act_en.triggered.connect(lambda: _set("en", act_en))
+        act_zh.triggered.connect(lambda: _set("zh", act_zh))
+        act_en.setChecked(self._current_lang == "en")
+        act_zh.setChecked(self._current_lang == "zh")
 
     def show_batch_dialog(self):
         """打开批量 CSV 转换对话框（Phase 2）。"""

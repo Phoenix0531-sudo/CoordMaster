@@ -25,7 +25,7 @@ RUN pip install --no-cache-dir -r requirements.txt
 # when the user clicks the corresponding File menu entry inside the
 # container (CI does not build this Dockerfile, so the gap was invisible).
 COPY core.py main.py ui.py signals.py \
-     batch_dialog.py datum_dialog.py map_preview.py \
+     batch_dialog.py datum_dialog.py map_preview.py i18n.py \
      projection_settings.json ./
 
 # Default command: verify EVERY GUI-reachable module imports. A bare

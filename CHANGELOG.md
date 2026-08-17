@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.4.1] - 2026-08-16
+
 ### Fixed
 
 - **P0: 平面坐标作源点的转换在 GUI 中崩溃** — `input_PCS` 平面源页只设计了 `lineEdit_9`(x) / `lineEdit_10`(y) 两个输入，但 `perform_conversion` 读取不存在的 `self.ui.lineEdit_11` 作为高程 h，导致在 GUI 里选「平面坐标 → 空间直角坐标 / 大地坐标」时直接 `AttributeError`。修复：在 `SignalHandler.__init__` 里程序期注入一个「高程 h(m):」输入行（`QLineEdit` + `QLabel`），`setObjectName("lineEdit_11")` 并 `setattr` 到 `self.ui`，加到 `input_PCS` 的 `verticalLayout_7`，默认 `"0"`。不改动 `ui.py`（Qt Designer 生成），与 batch/datum/map-dock 的程序期注入同路径。
@@ -20,6 +22,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - `tests/test_projection_dialog_gui.py`（17 个测试）：覆盖 `ProjectionDialog` 的交互方法 — `calculate_central_meridian`（GK3/GK6/UTM 三套公式 + 非数字 / 超范围 / 非正数守卫）、`on_projection_button_click`（UTM / GK / EPSG 3857 / Custom CRS 四个分支的字段启用与页面切换）、`save_settings` / `load_settings` JSON 往返与缺文件 / 损坏文件 fallback、`_validate_custom_crs` 有效 / 空 / 无效三分支、`closeEvent` 委托保存。总量测试从 131 增至 148，`signals.py` 覆盖率从 75% 升至 96%。
 - 本次会话早前已完成的 `cli.py`（无 PySide6 依赖的 CLI 单点 / 批量转换）与 `tests/test_cli.py`（8 个测试）、`tests/test_perform_conversion_all_paths.py`（6 条 UI 转换路径端到端）一同纳入暂存提交，`signals.py`/`core.py` 的 CRS 构建函数此前已抽取到 `core.py` 模块级供 CLI 复用。
+- **i18n（运行时中英切换）** — 新增 `i18n.py`：英 / 中两套字符串表镜像 `ui.retranslateUi` 1:1，`apply_language(ui, lang)` 运行时重应用所有 `setText` / `setTitle` / `setItemText`，并通过文本匹配翻译程序期注入的菜单项（批量 / 数据变换 / 地图预览 / 语言）与注入的平面高程标签。**不改 `ui.py`**（Qt Designer 生成），沿用 batch / datum / dock 的程序期注入路径。`SignalHandler.__init__` 在「设置」菜单末尾程序期加「语言/Language」子菜单，含 checkable English / 中文 两项，切换即 `apply_language` + 持久化到 `language.json`。启动默认 `zh`（向后兼容，现有断言中文的测试不破），English 是显式 opt-in。`tests/test_i18n.py`（11 个测试）。Dockerfile COPY 加 `i18n.py`；CI import-smoke 加 `import i18n`。总量测试 159，覆盖率 88%。
+- **README 同步至 v0.4 状态** — EN / ZH 双语：test badge `110 passed` → `159 passed`；proof 段与 pytest 段的 `67 tests` → `159 tests`；新增 CLI 段（`cli.py` 不依赖 PySide6，单点六路径 + 批量 CSV，同类报 `ValueError`）；新增 i18n 段（`设置 → 语言` 运行时翻转所有 ui.py 标签 / 菜单 / combo / 按钮，持久化 `language.json`，默认中文）；map preview 段补 hover 实时经纬反算（之前只写 click）。
 
 ## [0.4.0] - 2026-08-15
 

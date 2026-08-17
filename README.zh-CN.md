@@ -9,7 +9,7 @@
   <a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-blue.svg" alt="License: MIT"></a>
   <img src="https://img.shields.io/badge/Python-3.10%2B-blue" alt="Python 3.10+">
   <!-- 测试数量在每次发版时手动维护；发版时更新该数字 -->
-  <img src="https://img.shields.io/badge/tests-110%20passed-brightgreen" alt="测试：110 项通过">
+  <img src="https://img.shields.io/badge/tests-159%20passed-brightgreen" alt="测试：159 项通过">
   <img src="https://img.shields.io/badge/PySide6-6.6%2B-green" alt="PySide6 6.6+">
   <img src="https://img.shields.io/badge/pyproj-3.0%2B-orange" alt="pyproj 3.0+">
 </p>
@@ -33,7 +33,7 @@
 <td width="40%" align="center" valign="middle"><img src="./assets/readme/proof.svg" alt="CoordMaster 数值证明:北京大地样本转 ECEF,与 pyproj oracle 差值为 0 米" width="100%"></td>
 </tr></table>
 
-**验证点(北京样本, WGS84):** 大地坐标 `39.912055°N · 116.404167°E · h=50 m` → ECEF `X=−2,178,657.08 m · Y=4,388,876.23 m · Z=4,069,505.75 m` — 与 pyproj oracle `Δ=0 m`。六条路径与各投影在 `tests/` 的 67 个测试中全部跑通。
+**验证点(北京样本, WGS84):** 大地坐标 `39.912055°N · 116.404167°E · h=50 m` → ECEF `X=−2,178,657.08 m · Y=4,388,876.23 m · Z=4,069,505.75 m` — 与 pyproj oracle `Δ=0 m`。六条路径与各投影在 `tests/` 的 159 个测试中全部跑通。
 
 ## 六条转换路径
 
@@ -75,7 +75,24 @@
 
 ### 地图预览（离线）
 
-**文件 → 地图预览…** 打开一张用 QPainter 自绘的世界经纬网，把最近一次转换中真正写过经纬的点画在真实地理位置上。零网络、零新 pip 依赖，在 CI 的 `QT_QPA_PLATFORM=offscreen` 下完全可跑。**自 v0.4.0 起同一画布也以常驻 dock 面板的形式嵌入主窗右侧**（`文件 → 嵌入地图面板` 可切换显隐）；每次转换成功后嵌入面板自动刷新，无需打开任何弹窗即可看到最新的输入点（蓝）/输出点（红）。输入点（蓝）仅在单点源页为大地坐标时捕获；输出点（红）在任意目标为大地的转换后捕获——所以 ECEF→大地、平面→大地也能在地球上看到答案位置。点击画布把像素反算为 (lon, lat) 并填入手动输入框；手动/点击点可叠加在转换点之上。超界点裁掉，画布坐标用 float 运算保证亚像素精确往返。
+**文件 → 地图预览…** 打开一张用 QPainter 自绘的世界经纬网，把最近一次转换中真正写过经纬的点画在真实地理位置上。零网络、零新 pip 依赖，在 CI 的 `QT_QPA_PLATFORM=offscreen` 下完全可跑。**自 v0.4.0 起同一画布也以常驻 dock 面板的形式嵌入主窗右侧**（`文件 → 嵌入地图面板` 可切换显隐）；每次转换成功后嵌入面板自动刷新，无需打开任何弹窗即可看到最新的输入点（蓝）/输出点（红）。输入点（蓝）仅在单点源页为大地坐标时捕获；输出点（红）在任意目标为大地的转换后捕获——所以 ECEF→大地、平面→大地也能在地球上看到答案位置。**悬停**画布会在状态行实时显示光标所在像素的 (lon, lat)；**点击**画布把像素反算为 (lon, lat) 并填入手动输入框。手动/点击点可叠加在转换点之上。超界点裁掉，画布坐标用 float 运算保证亚像素精确往返。
+
+### CLI（无头）
+
+`cli.py` 是一个**不依赖 PySide6** 的独立无头转换器，复用 `core.py` 的 CRS 构建器，所以无 GUI 路径跟桌面端用同一套几何数学，却完全不 import 任何 Qt 模块。单点转换覆盖全部六条路径（大地 / ECEF / 平面 ↔ 大地 / ECEF / 平面）；批量 CSV 模式与 GUI 批量对话框用的 `core.convert_point` 调度器一致。同类转换直接报 `ValueError`，不静默返回原值。无需启动 GUI 即可跑：
+
+```bash
+python cli.py single --src-ellipsoid WGS84 --src-kind geodetic \
+                   --tgt-ellipsoid WGS84 --tgt-kind ecef \
+                   --lat 39.912055 --lon 116.404167 --h 50
+python cli.py batch --src-ellipsoid WGS84 --src-kind geodetic \
+                   --tgt-ellipsoid WGS84 --tgt-kind plane \
+                   --input pts.csv --output out.csv
+```
+
+### 国际化（EN / ZH）
+
+**设置 → 语言/Language** 加一个可勾选子菜单，含 **English** 和 **中文** 两项，运行时一次性翻转 `ui.py` 的所有标签、菜单标题、下拉项、按钮及程序期注入的菜单动作/标签——不改 Qt Designer 生成的 `ui.py`。引擎与 `retranslateUi` 1:1 镜像两套字符串表。选择持久化到 `language.json`，下次启动恢复。默认 **中文**（项目中文优先），English 是显式 opt-in。对国际用户和两种区域脚本化 GUI 都有用。
 
 ## 架构
 
@@ -109,7 +126,7 @@ python main.py
 测试:
 
 ```bash
-pytest tests/     # 67 tests, ~0.4 s
+pytest tests/     # 159 tests, ~0.8 s（CI 覆盖率门槛 85%）
 ```
 
 要求 Python ≥ 3.10、PySide6 ≥ 6.6、pyproj ≥ 3.0。

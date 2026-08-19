@@ -100,3 +100,74 @@ jobs:
         run: docker build -t coordmaster:ci .
       - name: Run fail-fast import smoke (CMD)
         run: docker run --rm coordmaster:ci
+
+  # ------------------------------------------------------------------
+  # coverage-badge: regenerate assets/readme/coverage.svg on every push
+  # to master, so the README badge tracks the real suite total instead of
+  # a hand-maintained number. The commit message carries [skip ci] so the
+  # badge update does not re-trigger this workflow (no loop).
+  # ------------------------------------------------------------------
+  coverage-badge:
+    name: Update coverage badge
+    runs-on: ubuntu-latest
+    if: github.event_name == 'push' && github.ref == 'refs/heads/master'
+    needs: test
+    timeout-minutes: 20
+    permissions:
+      contents: write
+    env:
+      QT_QPA_PLATFORM: offscreen
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: master
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@v8.3.2
+        with:
+          enable-cache: true
+
+      - name: Set up Python
+        uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+
+      - name: System libs (headless Qt / OpenGL)
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            libegl1 libgl1 libxkbcommon0 libdbus-1-3 \
+            libxcb-cursor0 libxcb-xinerama0 libxkbcommon-x11-0 \
+            libxcb-icccm4 libxcb-image0 libxcb-keysyms1 libxcb-randr0 \
+            libxcb-render-util0 libxcb-shape0 || true
+
+      - name: Sync dependencies (frozen)
+        run: |
+          uv sync --frozen --extra dev || uv sync --extra dev
+
+      - name: Re-run coverage (single py) to be on the current head
+        run: |
+          git fetch origin master
+          git reset --hard origin/master
+          uv run pytest -q tests --cov --cov-report=xml:coverage.xml --cov-report=term
+
+      - name: Generate coverage badge
+        run: |
+          set -e
+          mkdir -p assets/readme
+          uv run uvx genbadge coverage -i coverage.xml -o assets/readme/coverage.svg
+          mv assets/readme/coverage.svg assets/readme/_coverage.svg 2>/dev/null || true
+          # genbadge writes to the output path directly; ensure dir exists
+          uv run uvx genbadge coverage -i coverage.xml -o assets/readme/coverage.svg
+
+      - name: Commit badge (skip ci)
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add assets/readme/coverage.svg
+          if git diff --cached --quiet; then
+            echo "coverage.svg unchanged — nothing to commit"
+          else
+            git commit -m "chore(coverage): update badge [skip ci]"
+            git push origin master
+          fi

@@ -10,6 +10,7 @@
   <img src="https://img.shields.io/badge/Python-3.10%2B-blue" alt="Python 3.10+">
   <!-- 测试数量在每次发版时手动维护；发版时更新该数字 -->
   <img src="https://img.shields.io/badge/tests-159%20passed-brightgreen" alt="测试：159 项通过">
+  <img src="https://raw.githubusercontent.com/Phoenix0531-sudo/CoordMaster/master/assets/readme/coverage.svg" alt="coverage">
   <img src="https://img.shields.io/badge/PySide6-6.6%2B-green" alt="PySide6 6.6+">
   <img src="https://img.shields.io/badge/pyproj-3.0%2B-orange" alt="pyproj 3.0+">
 </p>
@@ -89,6 +90,8 @@ python cli.py batch --src-ellipsoid WGS84 --src-kind geodetic \
                    --tgt-ellipsoid WGS84 --tgt-kind plane \
                    --input pts.csv --output out.csv
 ```
+
+运行 `python cli.py --help` 查看完整参数列表（`single` 与 `batch` 两个子命令也都支持 `--help`）。
 
 ## 国际化（EN / ZH）
 

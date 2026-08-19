@@ -10,6 +10,7 @@
   <img src="https://img.shields.io/badge/Python-3.10%2B-blue" alt="Python 3.10+">
   <!-- test count is maintained manually at release time; update the number when you ship a release -->
   <img src="https://img.shields.io/badge/tests-159%20passed-brightgreen" alt="tests: 159 passed">
+  <img src="https://raw.githubusercontent.com/Phoenix0531-sudo/CoordMaster/master/assets/readme/coverage.svg" alt="coverage">
   <img src="https://img.shields.io/badge/PySide6-6.6%2B-green" alt="PySide6 6.6+">
   <img src="https://img.shields.io/badge/pyproj-3.0%2B-orange" alt="pyproj 3.0+">
 </p>
@@ -89,6 +90,8 @@ python cli.py batch --src-ellipsoid WGS84 --src-kind geodetic \
                    --tgt-ellipsoid WGS84 --tgt-kind plane \
                    --input pts.csv --output out.csv
 ```
+
+Run `python cli.py --help` for the full option list (both subcommands, `single` and `batch`, accept `--help`).
 
 ## i18n (EN / ZH)
 

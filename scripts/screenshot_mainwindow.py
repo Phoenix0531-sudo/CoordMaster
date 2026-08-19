@@ -13,11 +13,12 @@ Usage:
 
 Default output: docs/screenshots/preview.png
 """
+
 import sys
 from pathlib import Path
 
-from PySide6.QtCore import QTimer
-from PySide6.QtWidgets import QApplication
+from PySide6.QtCore import QTimer  # type: ignore
+from PySide6.QtWidgets import QApplication  # type: ignore
 
 import i18n  # noqa: E402 — force English UI before show
 

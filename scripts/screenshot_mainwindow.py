@@ -19,6 +19,8 @@ from pathlib import Path
 from PySide6.QtCore import QTimer
 from PySide6.QtWidgets import QApplication
 
+import i18n  # noqa: E402 — force English UI before show
+
 
 def main():
     out = Path(sys.argv[1]) if len(sys.argv) > 1 else Path("docs/screenshots/preview.png")
@@ -28,6 +30,7 @@ def main():
     import main as main_mod
 
     win = main_mod.MainWindow()
+    i18n.apply_language(win.ui, "en")
     win.show()
 
     # Let the event loop run for a moment so the dock canvas paints,

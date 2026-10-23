@@ -20,6 +20,8 @@ from __future__ import annotations
 import json
 import os
 
+from settings import config_path
+
 # --------------------------------------------------------------------------
 # String tables.
 #
@@ -69,8 +71,8 @@ _EN = {
     # group boxes
     "choose_origin": "Source Coordinate Type",
     "choose_target": "Target Coordinate Type",
-    "input_origin": "Input Source",
-    "output_target": "Output Target",
+    "input_origin": "Input coordinates",
+    "output_target": "Conversion result",
     "coordinate_conversion": "Coordinate Conversion",
     "sevenTrans": "7-Parameter",
     "planeTrans": "Plane Transform",
@@ -193,8 +195,8 @@ _ZH = {
     "help": "联机帮助(H)",
     "choose_origin": "选择源坐标类型",
     "choose_target": "选择目标坐标类型",
-    "input_origin": "输入源坐标",
-    "output_target": "输出目标坐标",
+    "input_origin": "输入坐标",
+    "output_target": "转换结果",
     "coordinate_conversion": "坐标转换",
     "sevenTrans": "七参数转换",
     "planeTrans": "平面转换",
@@ -363,9 +365,9 @@ def load_pref() -> str:
     always reads this persisted-or-zh default.
     """
     try:
-        with open(_PREF_FILE, "r", encoding="utf-8") as f:
+        with open(config_path(_PREF_FILE), "r", encoding="utf-8") as f:
             data = json.load(f)
-        lang = data.get("language")
+        lang = data.get("language") if isinstance(data, dict) else None
         if lang in ("zh", "en"):
             return lang
     except (FileNotFoundError, json.JSONDecodeError, OSError):
@@ -376,7 +378,7 @@ def load_pref() -> str:
 def save_pref(lang: str) -> None:
     """Persist language preference so the next launch resumes in place."""
     try:
-        with open(_PREF_FILE, "w", encoding="utf-8") as f:
+        with open(config_path(_PREF_FILE), "w", encoding="utf-8") as f:
             json.dump({"language": lang}, f, ensure_ascii=False, indent=2)
     except OSError:
         pass

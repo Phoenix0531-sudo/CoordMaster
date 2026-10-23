@@ -60,10 +60,10 @@ def test_embedded_dock_attached_on_startup(app_and_window):
     assert sh.map_dock is not None, "SignalHandler should attach the dock in __init__"
     # dock widget area 必须是右侧 (addDockWidget 的目标区)。
     area = app_and_window.dockWidgetArea(sh.map_dock)
-    assert area == Qt.DockWidgetArea.RightDockWidgetArea, area
+    assert area == Qt.DockWidgetArea.BottomDockWidgetArea, area
     # 启动即初始化刷新：无转换时 canvas 空点、status 给提示。
     assert sh.map_dock.canvas._points == [], sh.map_dock.canvas._points
-    assert "尚未转换" in sh.map_dock.status.text()
+    assert "暂无可定位" in sh.map_dock.status.text()
 
 
 # --------------------------------------------------------------------------
@@ -132,8 +132,9 @@ def test_refresh_updates_canvas_even_when_dock_hidden(app_and_window):
     sh = app_and_window.signals
     toggle = _find_menu_action(app_and_window.signals.ui.menu, "嵌入地图面板")
     assert toggle is not None, "checkable menu action should exist"
-    # Hide the dock via the toggle (trigger() emits triggered(checkable);
-    # setChecked() only emits toggled and would NOT route to the handler).
+    # The map starts collapsed; explicitly exercise show then hide.
+    toggle.trigger()
+    assert not sh.map_dock.isHidden()
     toggle.trigger()
     assert sh.map_dock.isHidden()
 
@@ -165,12 +166,14 @@ def test_menu_has_checkable_toggle_action(app_and_window):
     toggle = _find_menu_action(sh.ui.menu, "嵌入地图面板")
     assert toggle is not None
     assert toggle.isCheckable()
-    assert toggle.isChecked(), "默认勾选 → dock visible on startup"
-    assert not sh.map_dock.isHidden()
-
-    toggle.trigger()  # checked True -> False -> handler hides dock
+    assert not toggle.isChecked(), "地图默认折叠"
     assert sh.map_dock.isHidden()
-    toggle.trigger()  # checked False -> True -> handler shows dock + refreshes
+
+    toggle.trigger()
+    assert not sh.map_dock.isHidden()
+    toggle.trigger()
+    assert sh.map_dock.isHidden()
+    toggle.trigger()
     assert not sh.map_dock.isHidden()
     # 重新显示后同步刷新一次（_toggle_map_dock 的 checked 分支）
     # 没有 last_output 时只是重置 canvas，不报错。

@@ -1,4 +1,4 @@
-<?xml version="1.0" encoding="UTF-8"?>
+<?xml version='1.0' encoding='UTF-8'?>
 <ui version="4.0">
  <class>COORD</class>
  <widget class="QMainWindow" name="COORD">
@@ -6,797 +6,755 @@
    <rect>
     <x>0</x>
     <y>0</y>
-    <width>481</width>
-    <height>313</height>
+    <width>960</width>
+    <height>700</height>
    </rect>
   </property>
-  <property name="windowTitle">
-   <string>COORD</string>
-  </property>
   <widget class="QWidget" name="centralwidget">
-   <widget class="QGroupBox" name="choose_origin">
-    <property name="geometry">
-     <rect>
-      <x>10</x>
-      <y>10</y>
-      <width>171</width>
-      <height>98</height>
-     </rect>
-    </property>
-    <property name="title">
-     <string>选择源坐标类型</string>
-    </property>
-    <layout class="QVBoxLayout" name="verticalLayout">
-     <item>
-      <widget class="QRadioButton" name="choose_origin_ECEF">
-       <property name="text">
-        <string>空间直角坐标</string>
-       </property>
-       <property name="checked">
-        <bool>true</bool>
-       </property>
-      </widget>
-     </item>
-     <item>
-      <layout class="QHBoxLayout" name="GCS_module_1">
+   <layout class="QVBoxLayout" name="workspaceLayout">
+    <property name="spacing"><number>14</number></property>
+    <property name="leftMargin"><number>20</number></property>
+    <property name="topMargin"><number>18</number></property>
+    <property name="rightMargin"><number>20</number></property>
+    <property name="bottomMargin"><number>18</number></property>
+    <item>
+     <layout class="QHBoxLayout" name="navigationRow">
+      <item><widget class="QLabel" name="workspaceTitle"><property name="text"><string>CoordMaster · 单点转换</string></property></widget></item>
+      <item><layout class="QHBoxLayout" name="navigationActions">
+      <item><spacer name="navigationSpace"><property name="orientation"><enum>Qt::Horizontal</enum></property><property name="sizeHint"><size><width>40</width><height>20</height></size></property></spacer></item>
+      <item><widget class="QPushButton" name="batchNavigation"><property name="text"><string>批量转换</string></property></widget></item>
+      <item><widget class="QPushButton" name="mapNavigation"><property name="text"><string>地图预览</string></property><property name="checkable"><bool>true</bool></property></widget></item>
+      <item><widget class="QPushButton" name="settingsNavigation"><property name="text"><string>设置</string></property></widget></item>
+      <item><widget class="QPushButton" name="helpNavigation"><property name="text"><string>帮助</string></property></widget></item>
+      </layout></item>
+     </layout>
+    </item>
+    <item><widget class="QLabel" name="crsSectionTitle"><property name="text"><string>坐标参考系统 (CRS)</string></property></widget></item>
+    <item>
+     <layout class="QHBoxLayout" name="crsSelection">
+      <item>
+       <layout class="QVBoxLayout" name="sourceCrsColumn">
+        <item><widget class="QLabel" name="sourceCrsLabel"><property name="text"><string>源坐标系</string></property></widget></item>
+        <item><widget class="QPushButton" name="sourceCrs"><property name="text"><string>源坐标系 · EPSG:4326</string></property></widget></item>
+       </layout>
+      </item>
+      <item><widget class="QPushButton" name="swapCrs"><property name="text"><string>⇄</string></property><property name="accessibleName"><string>交换坐标系</string></property></widget></item>
+      <item>
+       <layout class="QVBoxLayout" name="targetCrsColumn">
+        <item><widget class="QLabel" name="targetCrsLabel"><property name="text"><string>目标坐标系</string></property></widget></item>
+        <item><widget class="QPushButton" name="targetCrs"><property name="text"><string>目标坐标系 · EPSG:4978</string></property></widget></item>
+       </layout>
+      </item>
+     </layout>
+    </item>
+    <item>
+     <layout class="QHBoxLayout" name="coordinateColumns">
+      <item>
+       <layout class="QVBoxLayout" name="sourceColumn">
+        <item>
+         <widget class="QGroupBox" name="choose_origin">
+          <property name="title">
+           <string>选择源坐标类型</string>
+          </property>
+          <layout class="QVBoxLayout" name="verticalLayout">
+           <item>
+            <widget class="QRadioButton" name="choose_origin_ECEF">
+             <property name="text">
+              <string>空间直角坐标</string>
+             </property>
+             <property name="checked">
+              <bool>true</bool>
+             </property>
+            </widget>
+           </item>
+           <item>
+            <layout class="QHBoxLayout" name="GCS_module_1">
+             <item>
+              <widget class="QRadioButton" name="GCS_1">
+               <property name="text">
+                <string>大地坐标</string>
+               </property>
+              </widget>
+             </item>
+             <item>
+              <widget class="QComboBox" name="GCS_unit_1">
+               <item>
+                <property name="text">
+                 <string>度:分:秒</string>
+                </property>
+               </item>
+               <item>
+                <property name="text">
+                 <string>度:分</string>
+                </property>
+               </item>
+               <item>
+                <property name="text">
+                 <string>度</string>
+                </property>
+               </item>
+               <item>
+                <property name="text">
+                 <string>秒</string>
+                </property>
+               </item>
+               <item>
+                <property name="text">
+                 <string>毫秒</string>
+                </property>
+               </item>
+               <item>
+                <property name="text">
+                 <string>度.分秒</string>
+                </property>
+               </item>
+               <item>
+                <property name="text">
+                 <string>度.分</string>
+                </property>
+               </item>
+               <item>
+                <property name="text">
+                 <string>度°分′秒″</string>
+                </property>
+               </item>
+              </widget>
+             </item>
+            </layout>
+           </item>
+           <item>
+            <widget class="QRadioButton" name="choose_origin_PCS">
+             <property name="text">
+              <string>平面坐标</string>
+             </property>
+            </widget>
+           </item>
+          </layout>
+         </widget>
+        </item>
+        <item>
+         <layout class="QHBoxLayout" name="sourceEllipsoid">
+          <item>
+           <widget class="QLabel" name="label">
+            <property name="text">
+             <string>椭球</string>
+            </property>
+           </widget>
+          </item>
+          <item>
+           <widget class="QComboBox" name="comboBox_3">
+            <item>
+             <property name="text">
+              <string>WGS84</string>
+             </property>
+            </item>
+            <item>
+             <property name="text">
+              <string>CGCS2000</string>
+             </property>
+            </item>
+            <item>
+             <property name="text">
+              <string>北京54</string>
+             </property>
+            </item>
+            <item>
+             <property name="text">
+              <string>国家80</string>
+             </property>
+            </item>
+           </widget>
+          </item>
+         </layout>
+        </item>
+        <item>
+         <widget class="QGroupBox" name="input_origin">
+          <property name="title">
+           <string>输入坐标</string>
+          </property>
+          <layout class="QVBoxLayout" name="input_originFlow">
+           <item>
+            <widget class="QStackedWidget" name="stackedWidget_1">
+             <property name="currentIndex">
+              <number>0</number>
+             </property>
+             <widget class="QWidget" name="input_ECEF">
+              <layout class="QVBoxLayout" name="input_ECEFFlow">
+               <item>
+                <widget class="QWidget" name="layoutWidget">
+                 <layout class="QVBoxLayout" name="verticalLayout_5">
+                  <item>
+                   <layout class="QHBoxLayout" name="horizontalLayout_4">
+                    <item>
+                     <widget class="QLabel" name="label_3">
+                      <property name="text">
+                       <string>X=</string>
+                      </property>
+                     </widget>
+                    </item>
+                    <item>
+                     <widget class="QLineEdit" name="lineEdit" />
+                    </item>
+                   </layout>
+                  </item>
+                  <item>
+                   <layout class="QHBoxLayout" name="horizontalLayout_7">
+                    <item>
+                     <widget class="QLabel" name="label_6">
+                      <property name="text">
+                       <string>Y=</string>
+                      </property>
+                     </widget>
+                    </item>
+                    <item>
+                     <widget class="QLineEdit" name="lineEdit_4" />
+                    </item>
+                   </layout>
+                  </item>
+                  <item>
+                   <layout class="QHBoxLayout" name="horizontalLayout_8">
+                    <item>
+                     <widget class="QLabel" name="label_7">
+                      <property name="text">
+                       <string>Z=</string>
+                      </property>
+                     </widget>
+                    </item>
+                    <item>
+                     <widget class="QLineEdit" name="lineEdit_5" />
+                    </item>
+                   </layout>
+                  </item>
+                 </layout>
+                </widget>
+               </item>
+              </layout>
+             </widget>
+             <widget class="QWidget" name="input_GCS">
+              <layout class="QVBoxLayout" name="input_GCSFlow">
+               <item>
+                <widget class="QWidget" name="layoutWidget_3">
+                 <layout class="QVBoxLayout" name="verticalLayout_6">
+                  <item>
+                   <layout class="QHBoxLayout" name="horizontalLayout_9">
+                    <item>
+                     <widget class="QLabel" name="label_8">
+                      <property name="text">
+                       <string>B=</string>
+                      </property>
+                     </widget>
+                    </item>
+                    <item>
+                     <widget class="QLineEdit" name="lineEdit_6">
+                      <property name="text">
+                       <string>00:00:00.000000N</string>
+                      </property>
+                     </widget>
+                    </item>
+                   </layout>
+                  </item>
+                  <item>
+                   <layout class="QHBoxLayout" name="horizontalLayout_10">
+                    <item>
+                     <widget class="QLabel" name="label_9">
+                      <property name="text">
+                       <string>L=</string>
+                      </property>
+                     </widget>
+                    </item>
+                    <item>
+                     <widget class="QLineEdit" name="lineEdit_7">
+                      <property name="text">
+                       <string>000:00:00.000000E</string>
+                      </property>
+                     </widget>
+                    </item>
+                   </layout>
+                  </item>
+                  <item>
+                   <layout class="QHBoxLayout" name="horizontalLayout_11">
+                    <item>
+                     <widget class="QLabel" name="label_10">
+                      <property name="text">
+                       <string>H=</string>
+                      </property>
+                     </widget>
+                    </item>
+                    <item>
+                     <widget class="QLineEdit" name="lineEdit_8">
+                      <property name="text">
+                       <string>0.0</string>
+                      </property>
+                     </widget>
+                    </item>
+                   </layout>
+                  </item>
+                 </layout>
+                </widget>
+               </item>
+              </layout>
+             </widget>
+             <widget class="QWidget" name="input_PCS">
+              <layout class="QVBoxLayout" name="input_PCSFlow">
+               <item>
+                <widget class="QWidget" name="layoutWidget_4">
+                 <layout class="QVBoxLayout" name="verticalLayout_7">
+                  <item>
+                   <layout class="QHBoxLayout" name="horizontalLayout">
+                    <item>
+                     <widget class="QLabel" name="label_4">
+                      <property name="enabled">
+                       <bool>true</bool>
+                      </property>
+                      <property name="text">
+                       <string>投影</string>
+                      </property>
+                     </widget>
+                    </item>
+                    <item>
+                     <widget class="QComboBox" name="comboBox_5">
+                      <item>
+                       <property name="text">
+                        <string>Gauss-Krüger-3</string>
+                       </property>
+                      </item>
+                      <item>
+                       <property name="text">
+                        <string>Gauss-Krüger-6</string>
+                       </property>
+                      </item>
+                      <item>
+                       <property name="text">
+                        <string>UTM</string>
+                       </property>
+                      </item>
+                      <item>
+                       <property name="text">
+                        <string>EPSG 3857</string>
+                       </property>
+                      </item>
+                     </widget>
+                    </item>
+                   </layout>
+                  </item>
+                  <item>
+                   <layout class="QHBoxLayout" name="horizontalLayout_12">
+                    <item>
+                     <widget class="QLabel" name="label_11">
+                      <property name="text">
+                       <string>x=</string>
+                      </property>
+                     </widget>
+                    </item>
+                    <item>
+                     <widget class="QLineEdit" name="lineEdit_9" />
+                    </item>
+                   </layout>
+                  </item>
+                  <item>
+                   <layout class="QHBoxLayout" name="horizontalLayout_13">
+                    <item>
+                     <widget class="QLabel" name="label_12">
+                      <property name="text">
+                       <string>y=</string>
+                      </property>
+                     </widget>
+                    </item>
+                    <item>
+                     <widget class="QLineEdit" name="lineEdit_10" />
+                    </item>
+                   </layout>
+                  </item>
+                 </layout>
+                </widget>
+               </item>
+              </layout>
+             </widget>
+            </widget>
+           </item>
+          </layout>
+          <property name="sizePolicy">
+           <sizepolicy hsizetype="Preferred" vsizetype="Maximum">
+            <horstretch>0</horstretch>
+            <verstretch>0</verstretch>
+           </sizepolicy>
+          </property>
+         </widget>
+        </item>
+       </layout>
+      </item>
+      <item>
+       <layout class="QVBoxLayout" name="targetColumn">
+        <item>
+         <widget class="QGroupBox" name="choose_target">
+          <property name="title">
+           <string>选择目标坐标类型</string>
+          </property>
+          <layout class="QVBoxLayout" name="verticalLayout_2">
+           <item>
+            <widget class="QRadioButton" name="choose_target_ECEF">
+             <property name="text">
+              <string>空间直角坐标</string>
+             </property>
+             <property name="checked">
+              <bool>true</bool>
+             </property>
+            </widget>
+           </item>
+           <item>
+            <layout class="QHBoxLayout" name="GCS_module_2">
+             <item>
+              <widget class="QRadioButton" name="GCS_2">
+               <property name="text">
+                <string>大地坐标</string>
+               </property>
+              </widget>
+             </item>
+             <item>
+              <widget class="QComboBox" name="GCS_unit_2">
+               <item>
+                <property name="text">
+                 <string>度:分:秒</string>
+                </property>
+               </item>
+               <item>
+                <property name="text">
+                 <string>度:分</string>
+                </property>
+               </item>
+               <item>
+                <property name="text">
+                 <string>度</string>
+                </property>
+               </item>
+               <item>
+                <property name="text">
+                 <string>秒</string>
+                </property>
+               </item>
+               <item>
+                <property name="text">
+                 <string>毫秒</string>
+                </property>
+               </item>
+               <item>
+                <property name="text">
+                 <string>度.分秒</string>
+                </property>
+               </item>
+               <item>
+                <property name="text">
+                 <string>度.分</string>
+                </property>
+               </item>
+               <item>
+                <property name="text">
+                 <string>度°分′秒″</string>
+                </property>
+               </item>
+              </widget>
+             </item>
+            </layout>
+           </item>
+           <item>
+            <widget class="QRadioButton" name="choose_target_PCS">
+             <property name="text">
+              <string>平面坐标</string>
+             </property>
+            </widget>
+           </item>
+          </layout>
+         </widget>
+        </item>
+        <item>
+         <layout class="QHBoxLayout" name="targetEllipsoid">
+          <item>
+           <widget class="QLabel" name="label_2">
+            <property name="text">
+             <string>椭球</string>
+            </property>
+           </widget>
+          </item>
+          <item>
+           <widget class="QComboBox" name="comboBox_4">
+            <item>
+             <property name="text">
+              <string>WGS84</string>
+             </property>
+            </item>
+            <item>
+             <property name="text">
+              <string>CGCS2000</string>
+             </property>
+            </item>
+            <item>
+             <property name="text">
+              <string>北京54</string>
+             </property>
+            </item>
+            <item>
+             <property name="text">
+              <string>国家80</string>
+             </property>
+            </item>
+           </widget>
+          </item>
+         </layout>
+        </item>
+        <item>
+         <widget class="QGroupBox" name="output_target">
+          <property name="title">
+           <string>转换结果</string>
+          </property>
+          <layout class="QVBoxLayout" name="output_targetFlow">
+           <item>
+            <widget class="QStackedWidget" name="stackedWidget_2">
+             <property name="currentIndex">
+              <number>0</number>
+             </property>
+             <widget class="QWidget" name="output_ECEF">
+              <layout class="QVBoxLayout" name="output_ECEFFlow">
+               <item>
+                <widget class="QWidget" name="layoutWidget_5">
+                 <layout class="QVBoxLayout" name="verticalLayout_8">
+                  <item>
+                   <layout class="QHBoxLayout" name="horizontalLayout_15">
+                    <item>
+                     <widget class="QLabel" name="label_14">
+                      <property name="text">
+                       <string>X=</string>
+                      </property>
+                     </widget>
+                    </item>
+                    <item>
+                     <widget class="QLineEdit" name="lineEdit_12" />
+                    </item>
+                   </layout>
+                  </item>
+                  <item>
+                   <layout class="QHBoxLayout" name="horizontalLayout_16">
+                    <item>
+                     <widget class="QLabel" name="label_15">
+                      <property name="text">
+                       <string>Y=</string>
+                      </property>
+                     </widget>
+                    </item>
+                    <item>
+                     <widget class="QLineEdit" name="lineEdit_13" />
+                    </item>
+                   </layout>
+                  </item>
+                  <item>
+                   <layout class="QHBoxLayout" name="horizontalLayout_17">
+                    <item>
+                     <widget class="QLabel" name="label_16">
+                      <property name="text">
+                       <string>Z=</string>
+                      </property>
+                     </widget>
+                    </item>
+                    <item>
+                     <widget class="QLineEdit" name="lineEdit_14" />
+                    </item>
+                   </layout>
+                  </item>
+                 </layout>
+                </widget>
+               </item>
+              </layout>
+             </widget>
+             <widget class="QWidget" name="output_GCS">
+              <layout class="QVBoxLayout" name="output_GCSFlow">
+               <item>
+                <widget class="QWidget" name="layoutWidget_6">
+                 <layout class="QVBoxLayout" name="verticalLayout_9">
+                  <item>
+                   <layout class="QHBoxLayout" name="horizontalLayout_18">
+                    <item>
+                     <widget class="QLabel" name="label_17">
+                      <property name="text">
+                       <string>B=</string>
+                      </property>
+                     </widget>
+                    </item>
+                    <item>
+                     <widget class="QLineEdit" name="lineEdit_15" />
+                    </item>
+                   </layout>
+                  </item>
+                  <item>
+                   <layout class="QHBoxLayout" name="horizontalLayout_19">
+                    <item>
+                     <widget class="QLabel" name="label_18">
+                      <property name="text">
+                       <string>L=</string>
+                      </property>
+                     </widget>
+                    </item>
+                    <item>
+                     <widget class="QLineEdit" name="lineEdit_16" />
+                    </item>
+                   </layout>
+                  </item>
+                  <item>
+                   <layout class="QHBoxLayout" name="horizontalLayout_20">
+                    <item>
+                     <widget class="QLabel" name="label_19">
+                      <property name="text">
+                       <string>H=</string>
+                      </property>
+                     </widget>
+                    </item>
+                    <item>
+                     <widget class="QLineEdit" name="lineEdit_17">
+                      <property name="text">
+                       <string />
+                      </property>
+                     </widget>
+                    </item>
+                   </layout>
+                  </item>
+                 </layout>
+                </widget>
+               </item>
+              </layout>
+             </widget>
+             <widget class="QWidget" name="output_PCS">
+              <layout class="QVBoxLayout" name="output_PCSFlow">
+               <item>
+                <widget class="QWidget" name="targetProjectedFields">
+                 <layout class="QVBoxLayout" name="verticalLayout_3">
+                  <item>
+                   <layout class="QHBoxLayout" name="horizontalLayout_2">
+                    <item>
+                     <widget class="QLabel" name="label_5">
+                      <property name="text">
+                       <string>投影</string>
+                      </property>
+                     </widget>
+                    </item>
+                    <item>
+                     <widget class="QComboBox" name="comboBox_6">
+                      <item>
+                       <property name="text">
+                        <string>Gauss-Krüger-3</string>
+                       </property>
+                      </item>
+                      <item>
+                       <property name="text">
+                        <string>Gauss-Krüger-6</string>
+                       </property>
+                      </item>
+                      <item>
+                       <property name="text">
+                        <string>UTM</string>
+                       </property>
+                      </item>
+                      <item>
+                       <property name="text">
+                        <string>EPSG 3857</string>
+                       </property>
+                      </item>
+                     </widget>
+                    </item>
+                   </layout>
+                  </item>
+                  <item>
+                   <layout class="QHBoxLayout" name="horizontalLayout_21">
+                    <item>
+                     <widget class="QLabel" name="label_20">
+                      <property name="text">
+                       <string>x=</string>
+                      </property>
+                     </widget>
+                    </item>
+                    <item>
+                     <widget class="QLineEdit" name="lineEdit_18" />
+                    </item>
+                   </layout>
+                  </item>
+                  <item>
+                   <layout class="QHBoxLayout" name="horizontalLayout_22">
+                    <item>
+                     <widget class="QLabel" name="label_21">
+                      <property name="text">
+                       <string>y=</string>
+                      </property>
+                     </widget>
+                    </item>
+                    <item>
+                     <widget class="QLineEdit" name="lineEdit_19" />
+                    </item>
+                   </layout>
+                  </item>
+                  <item>
+                   <layout class="QHBoxLayout" name="projectedHeightRow">
+                    <item><widget class="QLabel" name="projectedHeightLabel"><property name="text"><string>h (m)</string></property></widget></item>
+                    <item><widget class="QLineEdit" name="projectedHeight"><property name="readOnly"><bool>true</bool></property></widget></item>
+                   </layout>
+                  </item>
+                 </layout>
+                </widget>
+               </item>
+              </layout>
+             </widget>
+            </widget>
+           </item>
+          </layout>
+          <property name="sizePolicy">
+           <sizepolicy hsizetype="Preferred" vsizetype="Maximum">
+            <horstretch>0</horstretch>
+            <verstretch>0</verstretch>
+           </sizepolicy>
+          </property>
+         </widget>
+        </item>
+       </layout>
+      </item>
+     </layout>
+    </item>
+    <item>
+     <layout class="QHBoxLayout" name="actionRow">
+      <item><spacer name="actionSpace"><property name="orientation"><enum>Qt::Horizontal</enum></property><property name="sizeHint"><size><width>20</width><height>20</height></size></property></spacer></item>
+      <item><widget class="QPushButton" name="pushButton"><property name="minimumSize"><size><width>154</width><height>36</height></size></property><property name="text"><string>转换坐标</string></property></widget></item>
+      <item><widget class="QPushButton" name="copyResult"><property name="minimumSize"><size><width>138</width><height>36</height></size></property><property name="text"><string>复制结果</string></property></widget></item>
+     </layout>
+    </item>
+    <item><widget class="QPushButton" name="detailsToggle"><property name="text"><string>转换信息</string></property><property name="checkable"><bool>true</bool></property></widget></item>
+    <item><widget class="QLabel" name="operationStatus"><property name="wordWrap"><bool>true</bool></property><property name="text"><string>选择坐标系后输入坐标。高度不得用零代替未知值。</string></property></widget></item>
+    <item><spacer name="workspaceBottomSpace"><property name="orientation"><enum>Qt::Vertical</enum></property><property name="sizeHint"><size><width>20</width><height>20</height></size></property></spacer></item>
+    <item>
+     <widget class="QGroupBox" name="coordinate_conversion">
+      <property name="title">
+       <string>坐标转换</string>
+      </property>
+      <layout class="QVBoxLayout" name="verticalLayout_4">
        <item>
-        <widget class="QRadioButton" name="GCS_1">
+        <widget class="QCheckBox" name="sevenTrans">
          <property name="text">
-          <string>大地坐标</string>
+          <string>七参数转换</string>
          </property>
         </widget>
        </item>
        <item>
-        <widget class="QComboBox" name="GCS_unit_1">
-         <item>
-          <property name="text">
-           <string>度:分:秒</string>
-          </property>
-         </item>
-         <item>
-          <property name="text">
-           <string>度:分</string>
-          </property>
-         </item>
-         <item>
-          <property name="text">
-           <string>度</string>
-          </property>
-         </item>
-         <item>
-          <property name="text">
-           <string>秒</string>
-          </property>
-         </item>
-         <item>
-          <property name="text">
-           <string>毫秒</string>
-          </property>
-         </item>
-         <item>
-          <property name="text">
-           <string>度.分秒</string>
-          </property>
-         </item>
-         <item>
-          <property name="text">
-           <string>度.分</string>
-          </property>
-         </item>
-         <item>
-          <property name="text">
-           <string>度°分′秒″</string>
-          </property>
-         </item>
-        </widget>
-       </item>
-      </layout>
-     </item>
-     <item>
-      <widget class="QRadioButton" name="choose_origin_PCS">
-       <property name="text">
-        <string>平面坐标</string>
-       </property>
-      </widget>
-     </item>
-    </layout>
-   </widget>
-   <widget class="QGroupBox" name="coordinate_conversion">
-    <property name="geometry">
-     <rect>
-      <x>190</x>
-      <y>10</y>
-      <width>101</width>
-      <height>92</height>
-     </rect>
-    </property>
-    <property name="title">
-     <string>坐标转换</string>
-    </property>
-    <layout class="QVBoxLayout" name="verticalLayout_4">
-     <item>
-      <widget class="QCheckBox" name="sevenTrans">
-       <property name="text">
-        <string>七参数转换</string>
-       </property>
-      </widget>
-     </item>
-     <item>
-      <widget class="QCheckBox" name="planeTrans">
-       <property name="text">
-        <string>平面转换</string>
-       </property>
-      </widget>
-     </item>
-     <item>
-      <widget class="QCheckBox" name="heightFit">
-       <property name="text">
-        <string>高程拟合</string>
-       </property>
-      </widget>
-     </item>
-    </layout>
-   </widget>
-   <widget class="QGroupBox" name="choose_target">
-    <property name="geometry">
-     <rect>
-      <x>300</x>
-      <y>10</y>
-      <width>171</width>
-      <height>98</height>
-     </rect>
-    </property>
-    <property name="title">
-     <string>选择目标坐标类型</string>
-    </property>
-    <layout class="QVBoxLayout" name="verticalLayout_2">
-     <item>
-      <widget class="QRadioButton" name="choose_target_ECEF">
-       <property name="text">
-        <string>空间直角坐标</string>
-       </property>
-       <property name="checked">
-        <bool>true</bool>
-       </property>
-      </widget>
-     </item>
-     <item>
-      <layout class="QHBoxLayout" name="GCS_module_2">
-       <item>
-        <widget class="QRadioButton" name="GCS_2">
+        <widget class="QCheckBox" name="planeTrans">
          <property name="text">
-          <string>大地坐标</string>
+          <string>平面转换</string>
          </property>
         </widget>
        </item>
        <item>
-        <widget class="QComboBox" name="GCS_unit_2">
-         <item>
-          <property name="text">
-           <string>度:分:秒</string>
-          </property>
-         </item>
-         <item>
-          <property name="text">
-           <string>度:分</string>
-          </property>
-         </item>
-         <item>
-          <property name="text">
-           <string>度</string>
-          </property>
-         </item>
-         <item>
-          <property name="text">
-           <string>秒</string>
-          </property>
-         </item>
-         <item>
-          <property name="text">
-           <string>毫秒</string>
-          </property>
-         </item>
-         <item>
-          <property name="text">
-           <string>度.分秒</string>
-          </property>
-         </item>
-         <item>
-          <property name="text">
-           <string>度.分</string>
-          </property>
-         </item>
-         <item>
-          <property name="text">
-           <string>度°分′秒″</string>
-          </property>
-         </item>
+        <widget class="QCheckBox" name="heightFit">
+         <property name="text">
+          <string>高程拟合</string>
+         </property>
         </widget>
        </item>
       </layout>
-     </item>
-     <item>
-      <widget class="QRadioButton" name="choose_target_PCS">
-       <property name="text">
-        <string>平面坐标</string>
-       </property>
-      </widget>
-     </item>
-    </layout>
-   </widget>
-   <widget class="QGroupBox" name="input_origin">
-    <property name="geometry">
-     <rect>
-      <x>10</x>
-      <y>160</y>
-      <width>181</width>
-      <height>121</height>
-     </rect>
-    </property>
-    <property name="title">
-     <string>输入源坐标</string>
-    </property>
-    <widget class="QStackedWidget" name="stackedWidget_1">
-     <property name="geometry">
-      <rect>
-       <x>10</x>
-       <y>20</y>
-       <width>161</width>
-       <height>91</height>
-      </rect>
-     </property>
-     <property name="currentIndex">
-      <number>0</number>
-     </property>
-     <widget class="QWidget" name="input_ECEF">
-      <widget class="QWidget" name="layoutWidget">
-       <property name="geometry">
-        <rect>
-         <x>0</x>
-         <y>0</y>
-         <width>155</width>
-         <height>83</height>
-        </rect>
-       </property>
-       <layout class="QVBoxLayout" name="verticalLayout_5">
-        <item>
-         <layout class="QHBoxLayout" name="horizontalLayout_4">
-          <item>
-           <widget class="QLabel" name="label_3">
-            <property name="text">
-             <string>X=</string>
-            </property>
-           </widget>
-          </item>
-          <item>
-           <widget class="QLineEdit" name="lineEdit"/>
-          </item>
-         </layout>
-        </item>
-        <item>
-         <layout class="QHBoxLayout" name="horizontalLayout_7">
-          <item>
-           <widget class="QLabel" name="label_6">
-            <property name="text">
-             <string>Y=</string>
-            </property>
-           </widget>
-          </item>
-          <item>
-           <widget class="QLineEdit" name="lineEdit_4"/>
-          </item>
-         </layout>
-        </item>
-        <item>
-         <layout class="QHBoxLayout" name="horizontalLayout_8">
-          <item>
-           <widget class="QLabel" name="label_7">
-            <property name="text">
-             <string>Z=</string>
-            </property>
-           </widget>
-          </item>
-          <item>
-           <widget class="QLineEdit" name="lineEdit_5"/>
-          </item>
-         </layout>
-        </item>
-       </layout>
-      </widget>
      </widget>
-     <widget class="QWidget" name="input_GCS">
-      <widget class="QWidget" name="layoutWidget_3">
-       <property name="geometry">
-        <rect>
-         <x>0</x>
-         <y>0</y>
-         <width>155</width>
-         <height>83</height>
-        </rect>
-       </property>
-       <layout class="QVBoxLayout" name="verticalLayout_6">
-        <item>
-         <layout class="QHBoxLayout" name="horizontalLayout_9">
-          <item>
-           <widget class="QLabel" name="label_8">
-            <property name="text">
-             <string>B=</string>
-            </property>
-           </widget>
-          </item>
-          <item>
-           <widget class="QLineEdit" name="lineEdit_6">
-            <property name="text">
-             <string>00:00:00.000000N</string>
-            </property>
-           </widget>
-          </item>
-         </layout>
-        </item>
-        <item>
-         <layout class="QHBoxLayout" name="horizontalLayout_10">
-          <item>
-           <widget class="QLabel" name="label_9">
-            <property name="text">
-             <string>L=</string>
-            </property>
-           </widget>
-          </item>
-          <item>
-           <widget class="QLineEdit" name="lineEdit_7">
-            <property name="text">
-             <string>000:00:00.000000E</string>
-            </property>
-           </widget>
-          </item>
-         </layout>
-        </item>
-        <item>
-         <layout class="QHBoxLayout" name="horizontalLayout_11">
-          <item>
-           <widget class="QLabel" name="label_10">
-            <property name="text">
-             <string>H=</string>
-            </property>
-           </widget>
-          </item>
-          <item>
-           <widget class="QLineEdit" name="lineEdit_8">
-            <property name="text">
-             <string>0.0</string>
-            </property>
-           </widget>
-          </item>
-         </layout>
-        </item>
-       </layout>
-      </widget>
-     </widget>
-     <widget class="QWidget" name="input_PCS">
-      <widget class="QWidget" name="layoutWidget_4">
-       <property name="geometry">
-        <rect>
-         <x>0</x>
-         <y>0</y>
-         <width>151</width>
-         <height>84</height>
-        </rect>
-       </property>
-       <layout class="QVBoxLayout" name="verticalLayout_7">
-        <item>
-         <layout class="QHBoxLayout" name="horizontalLayout">
-          <item>
-           <widget class="QLabel" name="label_4">
-            <property name="enabled">
-             <bool>true</bool>
-            </property>
-            <property name="maximumSize">
-             <size>
-              <width>30</width>
-              <height>16777215</height>
-             </size>
-            </property>
-            <property name="text">
-             <string>投影</string>
-            </property>
-           </widget>
-          </item>
-          <item>
-           <widget class="QComboBox" name="comboBox_5">
-            <property name="maximumSize">
-             <size>
-              <width>120</width>
-              <height>16777215</height>
-             </size>
-            </property>
-            <item>
-             <property name="text">
-              <string>Gauss-Krüger-3</string>
-             </property>
-            </item>
-            <item>
-             <property name="text">
-              <string>Gauss-Krüger-6</string>
-             </property>
-            </item>
-            <item>
-             <property name="text">
-              <string>UTM</string>
-             </property>
-            </item>
-            <item>
-             <property name="text">
-              <string>EPSG 3857</string>
-             </property>
-            </item>
-           </widget>
-          </item>
-         </layout>
-        </item>
-        <item>
-         <layout class="QHBoxLayout" name="horizontalLayout_12">
-          <item>
-           <widget class="QLabel" name="label_11">
-            <property name="text">
-             <string>x=</string>
-            </property>
-           </widget>
-          </item>
-          <item>
-           <widget class="QLineEdit" name="lineEdit_9"/>
-          </item>
-         </layout>
-        </item>
-        <item>
-         <layout class="QHBoxLayout" name="horizontalLayout_13">
-          <item>
-           <widget class="QLabel" name="label_12">
-            <property name="text">
-             <string>y=</string>
-            </property>
-           </widget>
-          </item>
-          <item>
-           <widget class="QLineEdit" name="lineEdit_10"/>
-          </item>
-         </layout>
-        </item>
-       </layout>
-      </widget>
-     </widget>
-    </widget>
-   </widget>
-   <widget class="QGroupBox" name="output_target">
-    <property name="geometry">
-     <rect>
-      <x>290</x>
-      <y>160</y>
-      <width>181</width>
-      <height>121</height>
-     </rect>
-    </property>
-    <property name="title">
-     <string>输出目标坐标</string>
-    </property>
-    <widget class="QStackedWidget" name="stackedWidget_2">
-     <property name="geometry">
-      <rect>
-       <x>10</x>
-       <y>20</y>
-       <width>161</width>
-       <height>91</height>
-      </rect>
-     </property>
-     <property name="currentIndex">
-      <number>0</number>
-     </property>
-     <widget class="QWidget" name="output_ECEF">
-      <widget class="QWidget" name="layoutWidget_5">
-       <property name="geometry">
-        <rect>
-         <x>0</x>
-         <y>0</y>
-         <width>155</width>
-         <height>83</height>
-        </rect>
-       </property>
-       <layout class="QVBoxLayout" name="verticalLayout_8">
-        <item>
-         <layout class="QHBoxLayout" name="horizontalLayout_15">
-          <item>
-           <widget class="QLabel" name="label_14">
-            <property name="text">
-             <string>X=</string>
-            </property>
-           </widget>
-          </item>
-          <item>
-           <widget class="QLineEdit" name="lineEdit_12"/>
-          </item>
-         </layout>
-        </item>
-        <item>
-         <layout class="QHBoxLayout" name="horizontalLayout_16">
-          <item>
-           <widget class="QLabel" name="label_15">
-            <property name="text">
-             <string>Y=</string>
-            </property>
-           </widget>
-          </item>
-          <item>
-           <widget class="QLineEdit" name="lineEdit_13"/>
-          </item>
-         </layout>
-        </item>
-        <item>
-         <layout class="QHBoxLayout" name="horizontalLayout_17">
-          <item>
-           <widget class="QLabel" name="label_16">
-            <property name="text">
-             <string>Z=</string>
-            </property>
-           </widget>
-          </item>
-          <item>
-           <widget class="QLineEdit" name="lineEdit_14"/>
-          </item>
-         </layout>
-        </item>
-       </layout>
-      </widget>
-     </widget>
-     <widget class="QWidget" name="output_GCS">
-      <widget class="QWidget" name="layoutWidget_6">
-       <property name="geometry">
-        <rect>
-         <x>0</x>
-         <y>0</y>
-         <width>155</width>
-         <height>83</height>
-        </rect>
-       </property>
-       <layout class="QVBoxLayout" name="verticalLayout_9">
-        <item>
-         <layout class="QHBoxLayout" name="horizontalLayout_18">
-          <item>
-           <widget class="QLabel" name="label_17">
-            <property name="text">
-             <string>B=</string>
-            </property>
-           </widget>
-          </item>
-          <item>
-           <widget class="QLineEdit" name="lineEdit_15"/>
-          </item>
-         </layout>
-        </item>
-        <item>
-         <layout class="QHBoxLayout" name="horizontalLayout_19">
-          <item>
-           <widget class="QLabel" name="label_18">
-            <property name="text">
-             <string>L=</string>
-            </property>
-           </widget>
-          </item>
-          <item>
-           <widget class="QLineEdit" name="lineEdit_16"/>
-          </item>
-         </layout>
-        </item>
-        <item>
-         <layout class="QHBoxLayout" name="horizontalLayout_20">
-          <item>
-           <widget class="QLabel" name="label_19">
-            <property name="text">
-             <string>H=</string>
-            </property>
-           </widget>
-          </item>
-          <item>
-           <widget class="QLineEdit" name="lineEdit_17">
-            <property name="text">
-             <string/>
-            </property>
-           </widget>
-          </item>
-         </layout>
-        </item>
-       </layout>
-      </widget>
-     </widget>
-     <widget class="QWidget" name="output_PCS">
-      <widget class="QWidget" name="layoutWidget">
-       <property name="geometry">
-        <rect>
-         <x>0</x>
-         <y>0</y>
-         <width>151</width>
-         <height>84</height>
-        </rect>
-       </property>
-       <layout class="QVBoxLayout" name="verticalLayout_3">
-        <item>
-         <layout class="QHBoxLayout" name="horizontalLayout_2">
-          <item>
-           <widget class="QLabel" name="label_5">
-            <property name="maximumSize">
-             <size>
-              <width>30</width>
-              <height>16777215</height>
-             </size>
-            </property>
-            <property name="text">
-             <string>投影</string>
-            </property>
-           </widget>
-          </item>
-          <item>
-           <widget class="QComboBox" name="comboBox_6">
-            <property name="maximumSize">
-             <size>
-              <width>120</width>
-              <height>16777215</height>
-             </size>
-            </property>
-            <item>
-             <property name="text">
-              <string>Gauss-Krüger-3</string>
-             </property>
-            </item>
-            <item>
-             <property name="text">
-              <string>Gauss-Krüger-6</string>
-             </property>
-            </item>
-            <item>
-             <property name="text">
-              <string>UTM</string>
-             </property>
-            </item>
-            <item>
-             <property name="text">
-              <string>EPSG 3857</string>
-             </property>
-            </item>
-           </widget>
-          </item>
-         </layout>
-        </item>
-        <item>
-         <layout class="QHBoxLayout" name="horizontalLayout_21">
-          <item>
-           <widget class="QLabel" name="label_20">
-            <property name="text">
-             <string>x=</string>
-            </property>
-           </widget>
-          </item>
-          <item>
-           <widget class="QLineEdit" name="lineEdit_18"/>
-          </item>
-         </layout>
-        </item>
-        <item>
-         <layout class="QHBoxLayout" name="horizontalLayout_22">
-          <item>
-           <widget class="QLabel" name="label_21">
-            <property name="text">
-             <string>y=</string>
-            </property>
-           </widget>
-          </item>
-          <item>
-           <widget class="QLineEdit" name="lineEdit_19"/>
-          </item>
-         </layout>
-        </item>
-       </layout>
-      </widget>
-     </widget>
-    </widget>
-   </widget>
-   <widget class="QPushButton" name="pushButton">
-    <property name="geometry">
-     <rect>
-      <x>200</x>
-      <y>210</y>
-      <width>81</width>
-      <height>23</height>
-     </rect>
-    </property>
-    <property name="text">
-     <string>转换坐标</string>
-    </property>
-   </widget>
-   <widget class="QWidget" name="layoutWidget">
-    <property name="geometry">
-     <rect>
-      <x>10</x>
-      <y>120</y>
-      <width>461</width>
-      <height>24</height>
-     </rect>
-    </property>
-    <layout class="QHBoxLayout" name="ellipsoid">
-     <item>
-      <widget class="QLabel" name="label">
-       <property name="text">
-        <string>椭球</string>
-       </property>
-      </widget>
-     </item>
-     <item>
-      <widget class="QComboBox" name="comboBox_3">
-       <item>
-        <property name="text">
-         <string>WGS84</string>
-        </property>
-       </item>
-       <item>
-        <property name="text">
-         <string>CGCS2000</string>
-        </property>
-       </item>
-       <item>
-        <property name="text">
-         <string>北京54</string>
-        </property>
-       </item>
-       <item>
-        <property name="text">
-         <string>国家80</string>
-        </property>
-       </item>
-      </widget>
-     </item>
-     <item>
-      <spacer name="horizontalSpacer">
-       <property name="orientation">
-        <enum>Qt::Horizontal</enum>
-       </property>
-       <property name="sizeHint" stdset="0">
-        <size>
-         <width>40</width>
-         <height>20</height>
-        </size>
-       </property>
-      </spacer>
-     </item>
-     <item>
-      <widget class="QLabel" name="label_2">
-       <property name="text">
-        <string>椭球</string>
-       </property>
-      </widget>
-     </item>
-     <item>
-      <widget class="QComboBox" name="comboBox_4">
-       <item>
-        <property name="text">
-         <string>WGS84</string>
-        </property>
-       </item>
-       <item>
-        <property name="text">
-         <string>CGCS2000</string>
-        </property>
-       </item>
-       <item>
-        <property name="text">
-         <string>北京54</string>
-        </property>
-       </item>
-       <item>
-        <property name="text">
-         <string>国家80</string>
-        </property>
-       </item>
-      </widget>
-     </item>
-    </layout>
-   </widget>
+    </item>
+   </layout>
   </widget>
   <widget class="QMenuBar" name="menubar">
    <property name="geometry">
@@ -811,40 +769,40 @@
     <property name="title">
      <string>文件(F)</string>
     </property>
-    <addaction name="new_build"/>
-    <addaction name="open"/>
-    <addaction name="save"/>
-    <addaction name="save_as"/>
-    <addaction name="separator"/>
-    <addaction name="ellipsoid_management"/>
-    <addaction name="separator"/>
-    <addaction name="quit"/>
+    <addaction name="new_build" />
+    <addaction name="open" />
+    <addaction name="save" />
+    <addaction name="save_as" />
+    <addaction name="separator" />
+    <addaction name="ellipsoid_management" />
+    <addaction name="separator" />
+    <addaction name="quit" />
    </widget>
    <widget class="QMenu" name="menu_2">
     <property name="title">
      <string>设置(P)</string>
     </property>
-    <addaction name="map_projection"/>
-    <addaction name="ellipsoid_trans"/>
-    <addaction name="plane_trans"/>
-    <addaction name="height_fit"/>
-    <addaction name="ITRF_frame"/>
-    <addaction name="separator"/>
-    <addaction name="calculate4"/>
-    <addaction name="calculate3"/>
-    <addaction name="calculate7"/>
-    <addaction name="tape_change"/>
+    <addaction name="map_projection" />
+    <addaction name="ellipsoid_trans" />
+    <addaction name="plane_trans" />
+    <addaction name="height_fit" />
+    <addaction name="ITRF_frame" />
+    <addaction name="separator" />
+    <addaction name="calculate4" />
+    <addaction name="calculate3" />
+    <addaction name="calculate7" />
+    <addaction name="tape_change" />
    </widget>
    <widget class="QMenu" name="menu_3">
     <property name="title">
      <string>帮助(A)</string>
     </property>
-    <addaction name="concern"/>
-    <addaction name="help"/>
+    <addaction name="concern" />
+    <addaction name="help" />
    </widget>
-   <addaction name="menu"/>
-   <addaction name="menu_2"/>
-   <addaction name="menu_3"/>
+   <addaction name="menu" />
+   <addaction name="menu_2" />
+   <addaction name="menu_3" />
   </widget>
   <action name="new_build">
    <property name="text">
@@ -931,7 +889,10 @@
     <string>联机帮助(H)</string>
    </property>
   </action>
+  <property name="windowTitle">
+   <string>CoordMaster</string>
+  </property>
  </widget>
- <resources/>
- <connections/>
+ <resources />
+ <connections />
 </ui>

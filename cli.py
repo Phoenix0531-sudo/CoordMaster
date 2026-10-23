@@ -41,12 +41,16 @@ from __future__ import annotations
 import argparse
 import csv
 import sys
+from contextlib import nullcontext
 from pathlib import Path
+
+from pyproj.exceptions import CRSError
 
 from core import (
     CoordinateConverterCore,
     crs_for_kind,
 )
+from csv_io import atomic_csv_output
 
 # source/target kind 合法值
 _KINDS = ("geodetic", "ecef", "plane")
@@ -97,7 +101,8 @@ def _build_parser() -> argparse.ArgumentParser:
     p.add_argument("--central-meridian", type=float, default=None, help="高斯-克吕格 中央经线（度）")
     p.add_argument("--crs-string", default=None, help="Custom CRS 透传字符串（仅 projection='Custom CRS'）")
     p.add_argument("--source-projection", default=None, help="源为 plane 时的投影类型（默认同 --projection）")
-    p.add_argument("--source-params", help="（保留）源 plane 额外参数，未来扩展")
+    p.add_argument("--source-crs", help="源 CRS（EPSG 编号或完整定义；优先于椭球/投影）")
+    p.add_argument("--target-crs", help="目标 CRS（EPSG 编号或完整定义）")
     p.add_argument("--csv", default=None, help="批量输入 CSV 文件路径")
     p.add_argument("--csv-out", default=None, help="批量输出 CSV 路径（不填打到 stdout）")
     return p
@@ -130,15 +135,27 @@ def _resolve_projection(args: argparse.Namespace, kind: str) -> str:
 
 def _convert_one(converter: CoordinateConverterCore, args: argparse.Namespace, x, y, z):
     """单点转换：返回与 target_kind 维度一致的元组。"""
-    src_proj = _resolve_projection(args, args.source_kind)
+    src_proj = args.source_projection or _resolve_projection(args, args.source_kind)
     tgt_proj = _resolve_projection(args, args.target_kind)
     src_params = _projection_params(src_proj, args)
     tgt_params = _projection_params(tgt_proj, args)
     # source / target 各自按 kind 取 CRS（P0 #5 的分流逻辑，GUI / CLI 同源）。
-    source_crs = crs_for_kind(args.ellipsoid, args.source_kind, src_proj, src_params)
-    target_crs = crs_for_kind(args.ellipsoid, args.target_kind, tgt_proj, tgt_params)
-    result = converter.convert_point(x, y, z, args.source_kind, args.target_kind, source_crs, target_crs)
-    return result
+    source_crs = args.source_crs or crs_for_kind(args.ellipsoid, args.source_kind, src_proj, src_params)
+    target_crs = args.target_crs or crs_for_kind(args.ellipsoid, args.target_kind, tgt_proj, tgt_params)
+    if args.source_crs or args.target_crs:
+        from pyproj import CRS
+
+        for definition, kind in ((source_crs, args.source_kind), (target_crs, args.target_kind)):
+            crs = CRS.from_user_input(definition)
+            matches = {"geodetic": crs.is_geographic, "ecef": crs.is_geocentric, "plane": crs.is_projected}
+            if not matches[kind]:
+                raise ValueError(f"CRS {crs.name} does not match coordinate kind {kind}")
+        first, second = (y, x) if args.source_kind == "geodetic" else (x, y)
+        result = converter.convert_crs(first, second, z, source_crs, target_crs)
+        if args.target_kind == "geodetic":
+            return result[1], result[0], *result[2:]
+        return result
+    return converter.convert_point(x, y, z, args.source_kind, args.target_kind, source_crs, target_crs)
 
 
 def _run_single(converter, args) -> int:
@@ -153,7 +170,8 @@ def _run_single(converter, args) -> int:
     if missing:
         print(f"错误：单点模式缺少 {missing}（针对 source_kind={args.source_kind}）", file=sys.stderr)
         return 2
-    z = args.z if args.z is not None else 0.0
+    # Explicit CRS mode distinguishes missing height from a supplied zero.
+    z = args.z if args.source_crs or args.target_crs else (args.z if args.z is not None else 0.0)
     result = _convert_one(converter, args, args.x, args.y, z)
     # 格式化输出：按 target kind 命名。
     print(" ".join(f"{v:.6f}" for v in result))
@@ -168,64 +186,50 @@ def _run_csv(converter, args) -> int:
         return 2
     # output 列名：plane target 输出 2 列，其余 3 列。
     if args.target_kind == "plane":
-        out_cols = _PLANE_OUT_COLUMNS
+        out_cols = _PLANE_OUT_COLUMNS + (("h",) if args.source_crs or args.target_crs else ())
     else:
         out_cols = _CSV_COLUMNS[args.target_kind]
-    # 选择输出流
-    out_file = None
-    if args.csv_out:
-        out_file = open(args.csv_out, "w", newline="", encoding="utf-8")
-        out_writer = csv.writer(out_file)
-    else:
-        out_writer = csv.writer(sys.stdout)
-    out_writer.writerow(out_cols)
-    n_in = 0
-    n_ok = 0
-    with in_path.open("r", encoding="utf-8", newline="") as f_in:
+    with in_path.open("r", encoding="utf-8-sig", newline="") as f_in:
         reader = csv.DictReader(f_in)
         src_cols = _CSV_COLUMNS[args.source_kind]
-        # 校验表头（必须含 source kind 全列；多余列忽略）。
         missing_cols = [c for c in src_cols if c not in (reader.fieldnames or [])]
         if missing_cols:
-            print(
-                f"错误：CSV 表头缺列 {missing_cols}（source_kind={args.source_kind} 需要 {src_cols}）",
-                file=sys.stderr,
-            )
+            print(f"错误：CSV 表头缺列 {missing_cols}", file=sys.stderr)
             return 2
-        for row in reader:
-            n_in += 1
-            try:
-                vals = [float(row[c]) for c in src_cols]
-            except (ValueError, KeyError):
-                out_writer.writerow(["#ERR:bad-row", ""])
-                continue
-            z = vals[2] if len(vals) == 3 else 0.0
-            try:
-                result = _convert_one(converter, args, vals[0], vals[1], z)
-            except ValueError as exc:
-                out_writer.writerow(["#ERR:" + str(exc).replace(",", ";"), ""])
-                continue
-            out_writer.writerow([f"{v:.6f}" for v in result])
-            n_ok += 1
-    if out_file is not None:
-        out_file.close()
-    print(f"# processed {n_ok}/{n_in} rows", file=sys.stderr if args.csv_out else sys.stdout)
+        output = atomic_csv_output(in_path, args.csv_out) if args.csv_out else nullcontext(sys.stdout)
+        n_in = n_ok = 0
+        with output as stream:
+            writer = csv.writer(stream)
+            writer.writerow(out_cols)
+            for row in reader:
+                n_in += 1
+                try:
+                    vals = [float(row[c]) for c in src_cols]
+                    result = _convert_one(converter, args, *vals)
+                except (ValueError, KeyError, TypeError) as exc:
+                    writer.writerow(["#ERR:" + str(exc).replace(",", ";")] + [""] * (len(out_cols) - 1))
+                    continue
+                writer.writerow([f"{v:.6f}" for v in result])
+                n_ok += 1
+    print(f"# processed {n_ok}/{n_in} rows", file=sys.stderr)
     return 0
 
 
 def main(argv=None) -> int:
     args = _build_parser().parse_args(argv)
-    if args.source_kind == args.target_kind:
-        print(f"错误：source_kind 与 target_kind 相同 ({args.source_kind})，无需转换。", file=sys.stderr)
-        return 2
-    if args.source_kind == "plane" and args.projection is None and args.source_projection is None:
+    if (args.source_kind == "plane" and args.projection is None
+            and args.source_projection is None and args.source_crs is None):
         # source 是 plane 必须知道投影才能构建源 CRS。
         print("错误：source_kind=plane 时需 --projection 或 --source-projection 指定源投影。", file=sys.stderr)
         return 2
     converter = CoordinateConverterCore()
-    if args.csv:
-        return _run_csv(converter, args)
-    return _run_single(converter, args)
+    try:
+        if args.csv:
+            return _run_csv(converter, args)
+        return _run_single(converter, args)
+    except (ValueError, OSError, CRSError) as exc:
+        print(f"错误：{exc}", file=sys.stderr)
+        return 2
 
 
 if __name__ == "__main__":

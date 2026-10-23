@@ -39,6 +39,7 @@ from PySide6.QtWidgets import (
     QVBoxLayout,
 )
 
+from settings import config_path
 from signals import _DEFAULT_DATUM_TRANSFORMS, _ELLIPSOID_GEOM
 
 # 七个 Helmert 参数的 (key, label, 单位提示) 顺序，与 PROJ +towgs84 字符串硬对齐。
@@ -55,6 +56,102 @@ _PARAM_ORDER = [
 ]
 
 
+class ManualOperationDialog(QDialog):
+    """Explicit operation editor. Drafts never alter the active operation."""
+
+    def __init__(self, window):
+        super().__init__(window)
+        self.window = window
+        text = lambda zh, en: zh if window.signals._current_lang == 'zh' else en
+        self.setWindowTitle(text('手动 Helmert', 'Manual Helmert'))
+        layout = QVBoxLayout(self)
+        hint = QLabel(text('仅 unbound WGS84 · 精度未知 · 必须输入椭球高 / Z\nforward：源 → 目标；inverse：所填参数的逆变换。',
+                           'Unbound WGS84 only · Accuracy unknown · Ellipsoidal height / Z required\nforward: source → target; inverse: inverse of entered parameters.'))
+        hint.setWordWrap(True)
+        layout.addWidget(hint)
+        form = QFormLayout()
+        self.mode = QComboBox()
+        self.mode.setObjectName("manualMode")
+        self.mode.addItems(["标准 CRS / Standard CRS", "手动 Helmert / Manual Helmert"])
+        self.direction = QComboBox()
+        self.direction.addItems(["forward", "inverse"])
+        self.convention = QComboBox()
+        self.convention.addItems(["position_vector", "coordinate_frame"])
+        from PySide6.QtWidgets import QCheckBox
+        self.enabled = QCheckBox(text('明确启用手动七参数', 'Enable manual Helmert'))
+        self.enabled.setObjectName("enableManualHelmert")
+        self.enabled.setChecked(window.manual_operation is not None)
+        self.enabled.toggled.connect(lambda checked: self.mode.setCurrentIndex(int(checked)))
+        self.mode.currentIndexChanged.connect(lambda index: self.enabled.setChecked(bool(index)))
+        form.addRow(self.enabled)
+        self.mode.hide()
+        form.addRow(text('方向', 'Direction'), self.direction)
+        form.addRow(text('旋转约定', 'Convention'), self.convention)
+        self.spins = {}
+        for key, label in _PARAM_ORDER:
+            spin = QDoubleSpinBox()
+            spin.setObjectName("manual_" + key)
+            spin.setRange(-999999, 999999)
+            spin.setDecimals(9)
+            spin.setButtonSymbols(QDoubleSpinBox.NoButtons)
+            unit = 'm' if key in ('dx', 'dy', 'dz') else 'ppm' if key == 's' else 'arcsec'
+            form.addRow(f'{key} ({unit})', spin)
+            self.spins[key] = spin
+        layout.addLayout(form)
+        current = window.manual_operation
+        if current is None:
+            try:
+                current = json.loads(config_path("manual_operation.json").read_text(encoding="utf-8"))
+            except (OSError, ValueError):
+                current = None
+        if isinstance(current, dict):
+            try:
+                from core import CoordinateConverterCore
+                CoordinateConverterCore().convert_crs(6378137, 0, 0, 4978, 4978, manual=current)
+                for key, spin in self.spins.items():
+                    spin.setValue(float(current[key]))
+                self.direction.setCurrentText(current['direction'])
+                self.convention.setCurrentText(current['convention'])
+            except (ValueError, KeyError, TypeError):
+                pass
+        self.mode.setCurrentIndex(int(window.manual_operation is not None))
+        buttons = QHBoxLayout()
+        apply = QPushButton(text('保存并应用', 'Save and apply'))
+        apply.setObjectName("applyManual")
+        apply.clicked.connect(self.apply_operation)
+        cancel = QPushButton(text('取消', 'Cancel'))
+        cancel.clicked.connect(self.reject)
+        buttons.addWidget(apply)
+        buttons.addWidget(cancel)
+        layout.addLayout(buttons)
+
+    def apply_operation(self):
+        spec = {key: spin.value() for key, spin in self.spins.items()}
+        spec.update(direction=self.direction.currentText(), convention=self.convention.currentText())
+        try:
+            from core import CoordinateConverterCore
+            CoordinateConverterCore().convert_crs(6378137, 0, 0, 4978, 4978, manual=spec)
+            if self.enabled.isChecked():
+                from pyproj import CRS
+                datum = CRS(4978).datum
+                for definition in (self.window.source_crs, self.window.target_crs):
+                    crs = CRS.from_user_input(definition)
+                    if crs.is_bound or crs.datum != datum:
+                        raise ValueError('Manual Helmert requires unbound WGS84 source and target CRS. / 请先选择未绑定 WGS84 源和目标 CRS。')
+            config_path("manual_operation.json").write_text(json.dumps(spec, indent=2), encoding="utf-8")
+        except (ValueError, OSError) as exc:
+            QMessageBox.warning(self, "Manual Helmert", str(exc))
+            return
+        self.window.manual_operation = spec if self.mode.currentIndex() else None
+        self.window._invalidate_result()
+        self.window._update_mode_badge()
+        self.window.manual_status.setToolTip(
+            f"{spec['convention']} · accuracy unknown\nUnbound WGS84 only; ellipsoidal height / Z required\n" +
+            ', '.join(f"{key}={spec[key]} {'m' if key in ('dx', 'dy', 'dz') else 'ppm' if key == 's' else 'arcsec'}"
+                      for key, _ in _PARAM_ORDER))
+        self.accept()
+
+
 class DatumTransformDialog(QDialog):
     """编辑各椭球的 7 参数 Helmert (+towgs84) 值并持久化到 datum_transforms.json。
 
@@ -66,10 +163,13 @@ class DatumTransformDialog(QDialog):
     def __init__(self, signal_handler, parent=None):
         super().__init__(parent)
         self.signal_handler = signal_handler
-        self.setWindowTitle("数据变换参数 (7 参数 Helmert)")
+        self.setWindowTitle(self.text("基准转换参数（七参数 Helmert）", "Datum parameters (7-parameter Helmert)"))
         self.setMinimumWidth(440)
         self._build_ui()
         self._populate_from_current()
+
+    def text(self, zh, en):
+        return zh if getattr(self.signal_handler, "_current_lang", "zh") == "zh" else en
 
     # ------------------------------------------------------------------
     # UI 构建
@@ -79,10 +179,14 @@ class DatumTransformDialog(QDialog):
 
         # 顶部说明
         hint = QLabel(
-            "每个椭球设一组 7 参数 Helmert (+towgs84)。\n"
-            "默认全 0 = 与 WGS84 重合（无 datum shift）。\n"
-            "填写区域官方发布参数后，源/目标椭球不同时会出现真实 datum 变换。\n"
-            "pyproj 自动 A → WGS84 → B 走两步链。",
+            self.text(
+                "按区域填写已知的 Helmert 七参数（米、角秒、ppm）。\n"
+                "全零仅表示用户选择的恒等假设，不证明不同基准等价。\n"
+                "需核对参数来源、方向约定、适用区域与精度。",
+                "Enter known regional Helmert parameters (m, arcsec, ppm).\n"
+                "All zeros are only an identity assumption, not evidence that datums coincide.\n"
+                "Verify parameter provenance, convention, area and accuracy.",
+            ),
             self,
         )
         hint.setWordWrap(True)
@@ -90,7 +194,7 @@ class DatumTransformDialog(QDialog):
 
         # 椭球下拉
         row = QHBoxLayout()
-        row.addWidget(QLabel("椭球:"))
+        row.addWidget(QLabel(self.text("椭球 / 基准：", "Ellipsoid / datum:")))
         self.ellipsoid_combo = QComboBox(self)
         for name in _ELLIPSOID_GEOM:
             self.ellipsoid_combo.addItem(name)
@@ -108,19 +212,20 @@ class DatumTransformDialog(QDialog):
             spin.setDecimals(6)
             spin.setSingleStep(1.0)
             spin.setAlignment(Qt.AlignRight)
-            form.addRow(label, spin)
+            translated = label if self.text(True, False) else label.replace("米", "m").replace("角秒", "arcsec")
+            form.addRow(translated, spin)
             self.spins[key] = spin
         layout.addLayout(form)
 
         # 按钮
         btn_row = QHBoxLayout()
-        btn_validate = QPushButton("Validate", self)
+        btn_validate = QPushButton(self.text("校验", "Validate"), self)
         btn_validate.clicked.connect(self._validate)
-        btn_reset = QPushButton("重置本椭球为 0", self)
+        btn_reset = QPushButton(self.text("设为零（仅作假设）", "Set to zero (assumption)"), self)
         btn_reset.clicked.connect(self._reset_current)
-        btn_ok = QPushButton("保存并关闭", self)
+        btn_ok = QPushButton(self.text("保存并关闭", "Save and close"), self)
         btn_ok.clicked.connect(self._save_and_accept)
-        btn_cancel = QPushButton("取消", self)
+        btn_cancel = QPushButton(self.text("取消", "Cancel"), self)
         btn_cancel.clicked.connect(self.reject)
         btn_row.addWidget(btn_validate)
         btn_row.addWidget(btn_reset)
@@ -167,9 +272,9 @@ class DatumTransformDialog(QDialog):
 
             pyproj.CRS.from_user_input(sample)
         except Exception as exc:
-            QMessageBox.critical(self, "Validate", f"PROJ 解析失败:\n{exc}\n\nCRS = {sample}")
+            QMessageBox.critical(self, self.text("校验", "Validate"), self.text(f"PROJ 解析失败:\n{exc}\n\nCRS = {sample}", f"PROJ could not parse CRS:\n{exc}\n\nCRS = {sample}"))
             return False
-        QMessageBox.information(self, "Validate", f"PROJ 接受这组参数:\n{name} +towgs84={towgs84}")
+        QMessageBox.information(self, self.text("校验", "Validate"), self.text(f"PROJ 接受这组参数:\n{name} +towgs84={towgs84}", f"PROJ parsed the parameters:\n{name} +towgs84={towgs84}"))
         return True
 
     def _save_and_accept(self):
@@ -181,9 +286,9 @@ class DatumTransformDialog(QDialog):
         towgs84 = self._current_towgs84_string()
         self.signal_handler.datum_transforms[name] = towgs84
         try:
-            with open("datum_transforms.json", "w", encoding="utf-8") as fh:
+            with open(config_path("datum_transforms.json"), "w", encoding="utf-8") as fh:
                 json.dump(self.signal_handler.datum_transforms, fh, ensure_ascii=False, indent=2)
         except OSError as exc:
-            QMessageBox.warning(self, "保存", f"无法写入 datum_transforms.json:\n{exc}\n本次会话内仍生效。")
+            QMessageBox.warning(self, self.text("保存", "Save"), self.text(f"无法写入 datum_transforms.json:\n{exc}\n本次会话内仍生效。", f"Cannot save datum_transforms.json:\n{exc}\nChanges remain in this session."))
             return
         self.accept()

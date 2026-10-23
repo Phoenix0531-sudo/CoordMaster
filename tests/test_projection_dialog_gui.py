@@ -185,7 +185,7 @@ def test_save_then_load_settings_round_trip(tmp_path, monkeypatch):
 
     monkeypatch.chdir(tmp_path)
     dlg.save_settings()
-    assert (tmp_path / "projection_settings.json").exists()
+    assert (tmp_path / "config" / "projection_settings.json").exists()
 
     dlg2 = _make_dialog(tmp_path, monkeypatch)  # constructor calls load_settings
     utm2 = dlg2.projection_pages["UTM"]
@@ -196,7 +196,7 @@ def test_save_then_load_settings_round_trip(tmp_path, monkeypatch):
 
 def test_load_settings_missing_file_falls_back_to_defaults(tmp_path, monkeypatch):
     """No projection_settings.json -> load_settings must not crash; defaults apply."""
-    assert not (tmp_path / "projection_settings.json").exists()
+    assert not (tmp_path / "config" / "projection_settings.json").exists()
     dlg = _make_dialog(tmp_path, monkeypatch)
     # Defaults come from _DEFAULT_PROJECTION_DATA via load_external_data.
     assert dlg.projection_data  # non-empty
@@ -204,7 +204,7 @@ def test_load_settings_missing_file_falls_back_to_defaults(tmp_path, monkeypatch
 
 
 def test_load_settings_corrupt_json_falls_back(tmp_path, monkeypatch):
-    (tmp_path / "projection_settings.json").write_text("{ not valid json", encoding="utf-8")
+    (tmp_path / "config" / "projection_settings.json").write_text("{ not valid json", encoding="utf-8")
     dlg = _make_dialog(tmp_path, monkeypatch)
     assert "UTM" in dlg.projection_data
 
@@ -247,4 +247,4 @@ def test_close_event_saves_settings(tmp_path, monkeypatch):
 
     monkeypatch.chdir(tmp_path)
     dlg.closeEvent(QEvent(QEvent.Type.Close))
-    assert (tmp_path / "projection_settings.json").exists()
+    assert (tmp_path / "config" / "projection_settings.json").exists()

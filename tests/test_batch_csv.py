@@ -184,16 +184,13 @@ def test_convert_point_plane_to_ecef_matches_oracle():
 # ----------------------------------------------------------------------
 # 2. same-kind and unknown-kind raise
 # ----------------------------------------------------------------------
-def test_convert_point_same_kind_raises():
+def test_convert_point_same_kind_invalid_crs_raises():
     from core import CoordinateConverterCore
 
     core = CoordinateConverterCore()
-    with pytest.raises(ValueError, match="相同"):
-        core.convert_point(1, 2, 3, "ecef", "ecef", "x", "y")
-    with pytest.raises(ValueError, match="相同"):
-        core.convert_point(1, 2, 3, "geodetic", "geodetic", "x", "y")
-    with pytest.raises(ValueError, match="相同"):
-        core.convert_point(1, 2, 3, "plane", "plane", "x", "y")
+    for kind in ("ecef", "geodetic", "plane"):
+        with pytest.raises(ValueError, match="Invalid projection"):
+            core.convert_point(1, 2, 3, kind, kind, "x", "y")
 
 
 def test_convert_point_unknown_kind_raises():
@@ -266,6 +263,8 @@ def test_show_projection_dialog_normalizes_keys_before_store(mainwindow, monkeyp
             }
 
     monkeypatch.setattr(signals_mod, "ProjectionDialog", FakeDialog)
+    # Legacy normalization remains supported only for legacy hosts.
+    monkeypatch.delattr(mainwindow, "source_crs")
     mainwindow.signals.show_projection_dialog()
     pp = mainwindow.signals.projection_params
     # After the dialog accept, keys MUST be short-form so perform_conversion's
@@ -337,6 +336,7 @@ def test_batch_dialog_converts_beijing_geodetic_to_utm_south(tmp_path, mainwindo
     out_csv = tmp_path / "out.csv"
 
     dlg = batch_dialog.BatchDialog(mainwindow.signals)
+    dlg.output_mode.setCurrentIndex(1)  # Explicit legacy export contract.
     # Source: geodetic (index 1), Target: plane (index 2).
     dlg.src_kind_combo.setCurrentIndex(1)
     dlg.tgt_kind_combo.setCurrentIndex(2)
@@ -351,6 +351,9 @@ def test_batch_dialog_converts_beijing_geodetic_to_utm_south(tmp_path, mainwindo
     monkeypatch.setattr(batch_dialog.QMessageBox, "information", lambda *a, **kw: None)
 
     dlg._run()
+    assert dlg.worker.wait(10000), "CSV worker did not finish"
+    from PySide6.QtWidgets import QApplication
+    QApplication.processEvents()
 
     assert out_csv.exists(), "output CSV not written"
     rows = []
@@ -369,9 +372,8 @@ def test_batch_dialog_converts_beijing_geodetic_to_utm_south(tmp_path, mainwindo
         assert y > 10_000_000, y
 
 
-def test_batch_dialog_same_kind_no_conversion(tmp_path, mainwindow, monkeypatch):
-    """Same source & target kind must be caught before file IO and surface the
-    'no need to convert' information dialog, not silently write identity rows."""
+def test_batch_dialog_same_crs_identity(tmp_path, mainwindow, monkeypatch):
+    """An explicitly requested identical CRS conversion preserves coordinates."""
     import batch_dialog
 
     in_csv = tmp_path / "in.csv"
@@ -386,12 +388,18 @@ def test_batch_dialog_same_kind_no_conversion(tmp_path, mainwindow, monkeypatch)
     )
 
     dlg = batch_dialog.BatchDialog(mainwindow.signals)
+    dlg.output_mode.setCurrentIndex(1)  # Explicit legacy export contract.
     dlg.src_kind_combo.setCurrentIndex(0)  # ecef
     dlg.tgt_kind_combo.setCurrentIndex(0)  # ecef
     dlg.input_path_edit.setText(str(in_csv))
     dlg.output_path_edit.setText(str(out_csv))
     dlg._run()
 
-    assert seen.get("title") == "无需转换", seen
-    # No output should be written when same-kind early-returns.
-    assert not out_csv.exists(), "same-kind conversion must not write output"
+    assert dlg.worker.wait(5000)
+    from PySide6.QtWidgets import QApplication
+    QApplication.processEvents()
+    assert out_csv.read_text().splitlines() == [
+        "1.000000,2.000000,3.000000", "4.000000,5.000000,6.000000"
+    ]
+    assert seen.get("title") == "完成", seen
+    dlg.close()

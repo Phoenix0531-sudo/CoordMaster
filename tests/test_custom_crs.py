@@ -129,23 +129,11 @@ def test_geodetic_to_web_mercator_via_custom_crs_yields_real_projected_xy(mainwi
     raw identity that the silent-CRS-equivalence bug class would have produced."""
     win = mainwindow
     ui = win.ui
-    sig = win.signals
-
-    sig.projection_params = {
-        "Gauss-Krüger-3": {"zone": "", "central_meridian": "", "hemisphere": "", "crs_string": ""},
-        "Gauss-Krüger-6": {"zone": "", "central_meridian": "", "hemisphere": "", "crs_string": ""},
-        "UTM": {"zone": "", "central_meridian": "", "hemisphere": "", "crs_string": ""},
-        "EPSG 3857": {"zone": "", "central_meridian": "", "hemisphere": "", "crs_string": ""},
-        "Custom CRS": {"zone": "", "central_meridian": "", "hemisphere": "", "crs_string": "EPSG:3857"},
-    }
-
-    ui.stackedWidget_1.setCurrentIndex(1)  # geodetic
-    ui.stackedWidget_2.setCurrentIndex(2)  # plane
-
-    _set_combo(ui.comboBox_3, "WGS84")
-    _set_combo(ui.comboBox_4, "WGS84")
-    _set_combo(ui.comboBox_5, "Gauss-Krüger-3")  # source projection irrelevant for geodetic kind
-    _set_combo(ui.comboBox_6, "Custom CRS")  # target projection -> Custom CRS
+    # A custom target CRS now reaches the main conversion workflow directly.
+    # The old ellipsoid/projection combos are hidden and must not control it.
+    win.source_crs = "EPSG:4326"
+    win.target_crs = "EPSG:3857"
+    win._sync_crs()
 
     ui.lineEdit_6.setText("39:54:0N")
     ui.lineEdit_7.setText("116:24:0E")

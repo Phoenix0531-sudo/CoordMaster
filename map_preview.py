@@ -21,6 +21,7 @@ from __future__ import annotations
 from PySide6.QtCore import QPoint, QRect, Qt, Signal
 from PySide6.QtGui import QColor, QFont, QPainter, QPen
 from PySide6.QtWidgets import (
+    QApplication,
     QDialog,
     QDockWidget,
     QHBoxLayout,
@@ -59,7 +60,8 @@ class _MapCanvas(QWidget):
         self._bg = QColor("#FBFCFD")
         self._grid_pen = QPen(QColor("#D0D7DE"), 1)
         self._axis_pen = QPen(QColor("#8C959F"), 1)
-        self._label_font = QFont("DejaVu Sans", 7)
+        self._label_font = QFont(self.font())
+        QApplication.styleHints().colorSchemeChanged.connect(lambda _: self.update())
 
     # --- 公共 API ---------------------------------------------------------
     def set_points(self, points: list[tuple[float, float, str, str]]) -> None:
@@ -75,10 +77,30 @@ class _MapCanvas(QWidget):
         不需调 paintEvent/ 无需渲染（offscreen 渲染裸 top-level widget 会崩）。"""
         return [p for p in self._points if _LON_MIN <= p[0] <= _LON_MAX and _LAT_MIN <= p[1] <= _LAT_MAX]
 
+    def display_points(self):
+        """Merge coincident markers in screen space without changing coordinates."""
+        rect = self.plot_rect()
+        groups = []
+        for lon, lat, label, color in self.visible_points():
+            for group in groups:
+                if (abs(self._x(lon, rect) - self._x(group[0], rect)) < 14
+                        and abs(self._y(lat, rect) - self._y(group[1], rect)) < 14):
+                    if label not in group[2]:
+                        group[2].append(label)
+                    break
+            else:
+                groups.append([lon, lat, [label], color])
+        return [(lon, lat, ' / '.join(labels), color) for lon, lat, labels, color in groups]
+
     # --- 绘制 -------------------------------------------------------------
     def paintEvent(self, _event) -> None:  # noqa: D401
         qp = QPainter(self)
         qp.setRenderHint(QPainter.Antialiasing, True)
+        dark = QApplication.styleHints().colorScheme() == Qt.ColorScheme.Dark
+        self._bg = QColor('#24272e' if dark else '#FBFCFD')
+        self._grid_pen = QPen(QColor('#39424f' if dark else '#D0D7DE'), 1)
+        self._axis_pen = QPen(QColor('#77869a' if dark else '#8C959F'), 1)
+        foreground = QColor('#eff2f8' if dark else '#1F2328')
         qp.fillRect(self.rect(), self._bg)
         rect = self.plot_rect()
         # 画经纬网。
@@ -89,7 +111,7 @@ class _MapCanvas(QWidget):
             y = int(self._y(lat, rect))
             qp.setPen(self._axis_pen if abs(lat) < 1e-9 else self._grid_pen)
             qp.drawLine(rect.left(), y, rect.right(), y)
-            qp.setPen(QColor("#57606A"))
+            qp.setPen(QColor('#aeb9c9' if dark else '#57606A'))
             qp.drawText(QPoint(rect.left() - _PAD + 4, y + 3), f"{lat:g}°")
             lat -= _GRID_STEP
         # 经线（竖）。
@@ -98,18 +120,21 @@ class _MapCanvas(QWidget):
             x = int(self._x(lon, rect))
             qp.setPen(self._axis_pen if abs(lon) < 1e-9 else self._grid_pen)
             qp.drawLine(x, rect.top(), x, rect.bottom())
-            qp.setPen(QColor("#57606A"))
+            qp.setPen(QColor('#aeb9c9' if dark else '#57606A'))
             qp.drawText(QPoint(x - 6, rect.bottom() + 14), f"{lon:g}°")
             lon += _GRID_STEP
         # 画点。
-        for lon_deg, lat_deg, label, color_name in self.visible_points():
+        for lon_deg, lat_deg, label, color_name in self.display_points():
             x = int(round(self._x(lon_deg, rect)))
             y = int(round(self._y(lat_deg, rect)))
+            if dark:
+                color_name = {'#0969DA': '#60a7ff', '#CF222E': '#ff8790'}.get(color_name, color_name)
             qp.setBrush(QColor(color_name))
-            qp.setPen(QPen(QColor("#1F2328"), 1))
+            qp.setPen(QPen(foreground, 1))
             qp.drawEllipse(QPoint(x, y), 5, 5)
-            qp.setPen(QColor("#1F2328"))
-            qp.drawText(QPoint(x + 8, y - 6), label)
+            qp.setPen(foreground)
+            label_x = min(x + 8, self.width() - qp.fontMetrics().horizontalAdvance(label) - 4)
+            qp.drawText(QPoint(max(4, label_x), max(qp.fontMetrics().height(), y - 6)), label)
 
     def mousePressEvent(self, event) -> None:
         rect = self.plot_rect()
@@ -159,10 +184,13 @@ class MapPreviewDialog(QDialog):
 
     def __init__(self, signal_handler, parent=None):
         super().__init__(parent)
-        self.setWindowTitle("地图预览（离线经纬网）")
         self._sh = signal_handler
+        self.setWindowTitle(self._tr("地图预览（离线经纬网）", "Offline map preview"))
         self._build_ui()
         self._load_last_geodetic()
+
+    def _tr(self, zh, en):
+        return zh if getattr(self._sh, "_current_lang", "zh") == "zh" else en
 
     # --- UI ----------------------------------------------------------------
     def _build_ui(self) -> None:
@@ -176,30 +204,30 @@ class MapPreviewDialog(QDialog):
         side = QVBoxLayout()
         row.addLayout(side, 0)
 
-        side.addWidget(QLabel("手动打点（lon / lat 十进制）"))
+        side.addWidget(QLabel(self._tr("手动打点（经度 / 纬度）", "Plot longitude / latitude")))
         self.lon_edit = QLineEdit()
-        self.lon_edit.setPlaceholderText("经度, 如 116.4")
+        self.lon_edit.setPlaceholderText(self._tr("经度，例如 116.4", "Longitude, e.g. 116.4"))
         self.lat_edit = QLineEdit()
-        self.lat_edit.setPlaceholderText("纬度, 如 39.9")
+        self.lat_edit.setPlaceholderText(self._tr("纬度，例如 39.9", "Latitude, e.g. 39.9"))
         side.addWidget(self.lon_edit)
         side.addWidget(self.lat_edit)
-        plot_btn = QPushButton("打点")
+        plot_btn = QPushButton(self._tr("打点", "Plot point"))
         plot_btn.clicked.connect(self._on_plot_manual)
         side.addWidget(plot_btn)
 
-        load_btn = QPushButton("载入最近转换的经纬点")
+        load_btn = QPushButton(self._tr("载入最近转换的经纬点", "Load last converted point"))
         load_btn.clicked.connect(self._load_last_geodetic)
         side.addWidget(load_btn)
-        clear_btn = QPushButton("清空")
+        clear_btn = QPushButton(self._tr("清空", "Clear"))
         clear_btn.clicked.connect(self._on_clear)
         side.addWidget(clear_btn)
 
-        side.addWidget(QLabel("画布点列表："))
-        self.point_list = QLabel("（无）")
+        side.addWidget(QLabel(self._tr("点位列表", "Points")))
+        self.point_list = QLabel(self._tr("（无）", "(none)"))
         self.point_list.setWordWrap(True)
         side.addWidget(self.point_list, 1)
         # 鼠标 hover 实时坐标行（Phase 4 升级）。
-        self.cursor_label = QLabel("移动鼠标到画布查看坐标…")
+        self.cursor_label = QLabel(self._tr("移动鼠标到画布查看坐标…", "Move over map to inspect coordinates…"))
         self.cursor_label.setStyleSheet("color: #0969DA;")
         side.addWidget(self.cursor_label)
 
@@ -217,25 +245,25 @@ class MapPreviewDialog(QDialog):
             lon = float(self.lon_edit.text())
             lat = float(self.lat_edit.text())
         except ValueError:
-            self.status.setText("经度/纬度需为十进制数字。")
+            self.status.setText(self._tr("经度/纬度需为十进制数字。", "Longitude and latitude must be decimal numbers."))
             return
-        self._append_point(lon, lat, "手动点", "#0969DA")
+        self._append_point(lon, lat, self._tr("手动点", "Manual point"), "#0969DA")
 
     def _on_canvas_click(self, lon: float, lat: float) -> None:
         self.lon_edit.setText(f"{lon:.4f}")
         self.lat_edit.setText(f"{lat:.4f}")
-        self._append_point(lon, lat, "点击点", "#1A7F37")
+        self._append_point(lon, lat, self._tr("点击点", "Clicked point"), "#1A7F37")
 
     def _on_hover_moved(self, lon: float, lat: float) -> None:
-        self.cursor_label.setText(f"光标：lon {lon:.4f}°, lat {lat:.4f}°")
+        self.cursor_label.setText(f"{self._tr('光标', 'Cursor')}: lon {lon:.4f}°, lat {lat:.4f}°")
 
     def _on_hover_left(self) -> None:
-        self.cursor_label.setText("光标已离开画布")
+        self.cursor_label.setText(self._tr("光标已离开画布", "Cursor left the map"))
 
     def _on_clear(self) -> None:
         self.canvas.clear_points()
-        self.point_list.setText("（无）")
-        self.status.setText("已清空。")
+        self.point_list.setText(self._tr("（无）", "(none)"))
+        self.status.setText(self._tr("已清空。", "Cleared."))
 
     def _load_last_geodetic(self) -> None:
         pts: list[tuple[float, float, str, str]] = []
@@ -243,20 +271,20 @@ class MapPreviewDialog(QDialog):
         out = getattr(self._sh, "last_output_geodetic", None)
         if inp is not None:
             lon, lat = inp
-            pts.append((lon, lat, "输入点", "#0969DA"))  # blue
+            pts.append((lon, lat, self._tr("输入点", "Input point"), "#0969DA"))  # blue
         if out is not None:
             lon, lat = out
-            pts.append((lon, lat, "输出点", "#CF222E"))  # red
+            pts.append((lon, lat, self._tr("输出点", "Output point"), "#CF222E"))  # red
         if not pts:
-            self.status.setText("尚无经纬记录：先在主面板做一次含大地坐标的转换。")
+            self.status.setText(self._tr("尚无经纬记录：请先转换一个可定位的坐标。", "No location yet. Convert a coordinate first."))
             self.canvas.clear_points()
-            self.point_list.setText("（无）")
+            self.point_list.setText(self._tr("（无）", "(none)"))
             return
         self.canvas.set_points(pts)
         self._sync_point_list(pts)
         out_of_range = [p for p in pts if not (_LON_MIN <= p[0] <= _LON_MAX and _LAT_MIN <= p[1] <= _LAT_MAX)]
         if out_of_range:
-            self.status.setText("部分点超出世界范围已裁剪。")
+            self.status.setText(self._tr("部分点超出世界范围已裁剪。", "Some points are outside the map extent."))
         else:
             self.status.setText("")
 
@@ -269,13 +297,13 @@ class MapPreviewDialog(QDialog):
         self.canvas.set_points(cur)
         self._sync_point_list(cur)
         if not (_LON_MIN <= lon <= _LON_MAX and _LAT_MIN <= lat <= _LAT_MAX):
-            self.status.setText("该点超出世界范围已裁剪。")
+            self.status.setText(self._tr("该点超出世界范围已裁剪。", "Point is outside the map extent."))
         else:
             self.status.setText("")
 
     def _sync_point_list(self, pts) -> None:
         if not pts:
-            self.point_list.setText("（无）")
+            self.point_list.setText(self._tr("（无）", "(none)"))
             return
         lines = []
         for lon, lat, label, color in pts:
@@ -297,7 +325,7 @@ class MapPreviewDock(QDockWidget):
     def __init__(self, signal_handler, parent=None):
         super().__init__("嵌入地图", parent)
         self._sh = signal_handler
-        self.setAllowedAreas(Qt.DockWidgetArea.LeftDockWidgetArea | Qt.DockWidgetArea.RightDockWidgetArea)
+        self.setAllowedAreas(Qt.DockWidgetArea.BottomDockWidgetArea)
         # 嵌入面板比弹窗更紧凑；仍给一个可用的可读尺寸。
         self._container = QWidget(self)
         lay = QVBoxLayout(self._container)
@@ -309,12 +337,15 @@ class MapPreviewDock(QDockWidget):
         self.status.setWordWrap(True)
         lay.addWidget(self.status)
         # 鼠标 hover 实时坐标行（Phase 4 升级）。
-        self.cursor_label = QLabel("移动鼠标到画布查看坐标…")
+        self.cursor_label = QLabel(self._tr("移动鼠标到画布查看坐标…", "Move over the map to inspect coordinates…"))
         self.cursor_label.setStyleSheet("color: #0969DA;")
         lay.addWidget(self.cursor_label)
         self.setWidget(self._container)
         self.canvas.hover_moved.connect(self._on_hover_moved)
         self.canvas.hover_left.connect(self._on_hover_left)
+
+    def _tr(self, zh, en):
+        return zh if getattr(self._sh, "_current_lang", "zh") == "zh" else en
 
     def refresh(self) -> None:
         """读 SignalHandler 上 last_input/output_geodetic 并打到画布上。
@@ -322,25 +353,32 @@ class MapPreviewDock(QDockWidget):
         被 `SignalHandler.perform_conversion` 成功末尾调用，使嵌入面板随每次转换
         自动刷新。也由菜单切换显隐后首显时调用一次。
         """
+        zh = getattr(self._sh, "_current_lang", "zh") == "zh"
+        self.setWindowTitle("离线地图" if zh else "Offline map")
+        self.cursor_label.setText(self._tr("移动鼠标到画布查看坐标…", "Move over the map to inspect coordinates…"))
+        dark = QApplication.styleHints().colorScheme() == Qt.ColorScheme.Dark
+        self.status.setStyleSheet('color: ' + ('#aeb9c9' if dark else '#57606A'))
+        self.cursor_label.setStyleSheet('color: ' + ('#60a7ff' if dark else '#0969DA'))
         pts: list[tuple[float, float, str, str]] = []
         inp = getattr(self._sh, "last_input_geodetic", None)
         out = getattr(self._sh, "last_output_geodetic", None)
         if inp is not None:
             lon, lat = inp
-            pts.append((lon, lat, "输入点", "#0969DA"))  # blue
+            pts.append((lon, lat, self._tr("输入点", "Input point"), "#0969DA"))  # blue
         if out is not None:
             lon, lat = out
-            pts.append((lon, lat, "输出点", "#CF222E"))  # red
+            pts.append((lon, lat, self._tr("输出点", "Output point"), "#CF222E"))  # red
         if not pts:
-            self.status.setText("尚未转换。先在主面板做一次含大地坐标的转换。")
+            self.status.setText("暂无可定位的转换结果。" if zh else "No result available to locate.")
             self.canvas.clear_points()
             return
         self.canvas.set_points(pts)
         out_of_range = [p for p in pts if not (_LON_MIN <= p[0] <= _LON_MAX and _LAT_MIN <= p[1] <= _LAT_MAX)]
-        self.status.setText("部分点超出世界范围已裁剪。" if out_of_range else "已更新到最近一次转换。")
+        self.status.setText(("部分点超出显示范围。" if zh else "Some points lie outside the display extent.") if out_of_range else
+                            ("蓝：输入 · 红：输出；重合点合并显示。" if zh else "Blue: input · Red: output; coincident points are combined."))
 
     def _on_hover_moved(self, lon: float, lat: float) -> None:
-        self.cursor_label.setText(f"光标：lon {lon:.4f}°, lat {lat:.4f}°")
+        self.cursor_label.setText(f"{self._tr('光标', 'Cursor')}: lon {lon:.4f}°, lat {lat:.4f}°")
 
     def _on_hover_left(self) -> None:
-        self.cursor_label.setText("光标已离开画布")
+        self.cursor_label.setText(self._tr("光标已离开画布", "Cursor left the map"))

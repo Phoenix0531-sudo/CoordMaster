@@ -1,7 +1,16 @@
 # SPDX-License-Identifier: MIT
 # SPDX-FileCopyrightText: 2026 Project Contributors
 # core.py
+from functools import lru_cache
+from math import isfinite
+
 import pyproj
+
+
+@lru_cache(maxsize=128)
+def _transformer(source_crs, target_crs):
+    """Bounded cache: reuse expensive PROJ pipelines across CSV rows."""
+    return pyproj.Transformer.from_crs(source_crs, target_crs, always_xy=True)
 
 
 class CoordinateConverterCore:
@@ -88,85 +97,176 @@ class CoordinateConverterCore:
         except Exception as e:
             raise ValueError(f"DMS 转换错误: {e}")
 
+    def parse_angle(self, text, coord_type):
+        """Accept decimal degrees or explicit degree:minute:second hemisphere input."""
+        text = text.strip().upper()
+        if ":" in text:
+            if not text.endswith(tuple("NS" if coord_type == "lat" else "EW")):
+                raise ValueError("经纬度方向与输入字段不匹配")
+            parts = text[:-1].split(":")
+            if len(parts) != 3:
+                raise ValueError("度分秒格式应为 度:分:秒N/S/E/W")
+            degrees, minutes, seconds = map(float, parts)
+            if degrees < 0 or not 0 <= minutes < 60 or not 0 <= seconds < 60:
+                raise ValueError("度分秒数值无效")
+            value = self.convert_dms_to_decimal(text)
+        else:
+            value = float(text)
+        limit = 90 if coord_type == "lat" else 180
+        if not isfinite(value) or abs(value) > limit:
+            raise ValueError(f"坐标范围应为 {-limit} 到 {limit} 度")
+        return value
+
     # ----------------- 坐标转换函数 -----------------
+    def _transform(self, source_crs, target_crs, *coordinates):
+        if not all(isfinite(value) for value in coordinates):
+            raise ValueError("坐标必须是有限数值")
+        try:
+            transformer = _transformer(source_crs, target_crs)
+            result = transformer.transform(*coordinates, errcheck=True)
+            try:
+                operation = transformer.get_last_used_operation()
+            except pyproj.exceptions.ProjError:
+                operation = transformer
+            self.last_operation = {
+                "description": operation.description,
+                "accuracy_metres": operation.accuracy if operation.accuracy >= 0 else None,
+                "area": operation.area_of_use.name if operation.area_of_use else None,
+                "ballpark": (any(step.has_ballpark_transformation for step in operation.operations)
+                             if operation.operations else None),
+            }
+        except pyproj.exceptions.ProjError as exc:
+            raise ValueError(f"坐标转换失败: {exc}") from exc
+        if not all(isfinite(value) for value in result):
+            raise ValueError("转换结果不是有限数值")
+        return result
+
     def geodetic_to_ecef(self, lat_deg, lon_deg, h, source_crs, target_crs):
-        """大地坐标 -> 空间直角坐标 (ECEF)"""
-        # 获取投影坐标系
-        geodetic_crs = pyproj.CRS(source_crs)
-        ecef_crs = pyproj.CRS(target_crs)
-
-        # 创建转换器对象
-        transformer = pyproj.Transformer.from_crs(geodetic_crs, ecef_crs, always_xy=True)
-
-        # 执行转换
-        x, y, z = transformer.transform(lon_deg, lat_deg, h)  # 目标为ECEF坐标系
-        return x, y, z
+        """大地坐标 -> ECEF；公共接口纬度在前，PROJ 经度在前。"""
+        return self._transform(source_crs, target_crs, lon_deg, lat_deg, h)
 
     def ecef_to_geodetic(self, X, Y, Z, source_crs, target_crs):
-        """空间直角坐标 (ECEF) -> 大地坐标"""
-        # 获取ECEF坐标系和大地坐标系
-        ecef_crs = pyproj.CRS(source_crs)
-        geodetic_crs = pyproj.CRS(target_crs)
-
-        # 创建转换器对象
-        transformer = pyproj.Transformer.from_crs(ecef_crs, geodetic_crs, always_xy=True)
-
-        # 执行转换
-        lon, lat, h = transformer.transform(X, Y, Z)  # 转换为经纬度和高程
+        lon, lat, h = self._transform(source_crs, target_crs, X, Y, Z)
         return lat, lon, h
 
     def geodetic_to_plane(self, lat_deg, lon_deg, source_crs, target_crs):
-        """大地坐标 -> 平面坐标"""
-        # 获取大地坐标系和平面坐标系
-        geodetic_crs = pyproj.CRS(source_crs)
-        plane_crs = pyproj.CRS(target_crs)
-
-        # 创建转换器对象
-        transformer = pyproj.Transformer.from_crs(geodetic_crs, plane_crs, always_xy=True)
-
-        # 执行转换
-        x_proj, y_proj = transformer.transform(lon_deg, lat_deg)  # 转换为平面坐标
-        return x_proj, y_proj
+        return self._transform(source_crs, target_crs, lon_deg, lat_deg)
 
     def plane_to_geodetic(self, x, y, source_crs, target_crs):
-        """平面坐标 -> 大地坐标"""
-        # 获取平面坐标系和大地坐标系
-        plane_crs = pyproj.CRS(source_crs)
-        geodetic_crs = pyproj.CRS(target_crs)
-
-        # 创建转换器对象
-        transformer = pyproj.Transformer.from_crs(plane_crs, geodetic_crs, always_xy=True)
-
-        # 执行转换
-        lon, lat = transformer.transform(x, y)  # 转换为经纬度
+        lon, lat = self._transform(source_crs, target_crs, x, y)
         return lat, lon
 
     def ecef_to_plane(self, x, y, z, source_crs, target_crs):
-        """空间直角坐标 (ECEF) -> 平面坐标"""
-        # 获取获取ECEF坐标系和平面坐标系
-        ecef_crs = pyproj.CRS(source_crs)
-        plane_crs = pyproj.CRS(target_crs)
-
-        # 创建转换器对象
-        transformer = pyproj.Transformer.from_crs(ecef_crs, plane_crs, always_xy=True)
-
-        # 执行转换：ECEF 是三维坐标系，必须传 z 才能在内部重建经纬高再投影。
-        # 返回 3 元组 (x_proj, y_proj, h) — 平面坐标无高程意义，丢弃 h。
-        x_proj, y_proj, _ = transformer.transform(x, y, z)  # 转换为平面坐标
-        return x_proj, y_proj
+        xp, yp, _ = self._transform(source_crs, target_crs, x, y, z)
+        return xp, yp
 
     def plane_to_ecef(self, x, y, z, source_crs, target_crs):
-        """平面坐标 -> 空间直角坐标 (ECEF)"""
-        # 获取获取ECEF坐标系和平面坐标系
-        plane_crs = pyproj.CRS(source_crs)
-        ecef_crs = pyproj.CRS(target_crs)
+        return self._transform(source_crs, target_crs, x, y, z)
 
-        # 创建转换器对象
-        transformer = pyproj.Transformer.from_crs(plane_crs, ecef_crs, always_xy=True)
+    def operation_info(self, source_crs, target_crs):
+        """Offline operation candidates, not a surveying accuracy certificate.
 
-        # 执行转换：使用传入的 z（平面坐标无高程时调用方传 0）
-        x, y, z = transformer.transform(x, y, z)  # 转换为ECEF坐标
-        return x, y, z
+        Candidate metadata is intentionally distinct from the operation actually
+        used for an individual point (which can vary with location).
+        """
+        from pyproj.transformer import TransformerGroup
+
+        group = TransformerGroup(source_crs, target_crs, always_xy=True)
+        return {
+            "best_available": group.best_available,
+            "candidates": [
+                {
+                    "description": operation.description,
+                    "accuracy_metres": operation.accuracy if operation.accuracy >= 0 else None,
+                    "area": operation.area_of_use.name if operation.area_of_use else None,
+                    "ballpark": any(step.has_ballpark_transformation for step in operation.operations),
+                }
+                for operation in group.transformers
+            ],
+            "missing_grids": sorted({
+                grid.short_name
+                for operation in group.unavailable_operations
+                for grid in operation.grids if not grid.available
+            }),
+        }
+
+    def convert_crs(self, x, y, z, source_crs, target_crs, *, manual=None):
+        """CRS-first API: longitude/easting first, latitude/northing second.
+
+        None means absent height, never an implicit zero. A supplied height on
+        a 2D CRS is carried through; it is not a vertical datum conversion.
+        Legacy convert_point retains latitude-first and its output shapes.
+        """
+        try:
+            source = pyproj.CRS.from_user_input(source_crs)
+            target = pyproj.CRS.from_user_input(target_crs)
+        except pyproj.exceptions.CRSError as exc:
+            raise ValueError(str(exc)) from exc
+        for crs in (source, target):
+            if not (crs.is_geographic or crs.is_projected or crs.is_geocentric) or crs.is_compound:
+                raise ValueError("Only geographic, projected and geocentric CRS are supported")
+        if z is None and (source.is_geocentric or target.is_geocentric
+                          or len(source.axis_info) == 3 or len(target.axis_info) == 3):
+            raise ValueError("An explicit height / third coordinate is required for this 3D conversion")
+        if any(crs.is_geographic and any(axis.unit_name != "degree" for axis in crs.axis_info[:2])
+               for crs in (source, target)):
+            raise ValueError("Geographic CRS with non-degree angular units are not yet supported")
+        if source.is_geographic and (abs(x) > 180 or abs(y) > 90):
+            raise ValueError("Longitude / latitude outside valid degree range")
+        if manual is not None:
+            return self._manual_transform(x, y, z, source, target, manual)
+        # Promote horizontal CRS only when a genuine 3D operation needs height.
+        if z is not None and (source.is_geocentric or target.is_geocentric
+                              or len(source.axis_info) == 3 or len(target.axis_info) == 3):
+            source, target = source.to_3d(), target.to_3d()
+        coordinates = (x, y) if z is None else (x, y, z)
+        return self._transform(source, target, *coordinates)
+
+    def _manual_transform(self, x, y, z, source, target, manual):
+        """Explicit local WGS84-frame adjustment; never an inferred datum relation.
+
+        Restrict adapters to the WGS84 datum so their only job is coordinate
+        representation conversion. Bound/dynamic/other datums are not supported.
+        PROJ performs both the Cartesian Helmert and representation conversions.
+        """
+        if z is None:
+            raise ValueError("Manual Helmert requires explicit ellipsoidal height / Z")
+        if not all(isfinite(v) for v in (x, y, z)):
+            raise ValueError("Coordinates must be finite")
+        wgs = pyproj.CRS(4978).datum
+        for crs in (source, target):
+            if crs.is_bound or crs.datum != wgs:
+                raise ValueError("Manual Helmert currently supports only unbound WGS84 CRS")
+        try:
+            values = [float(manual[key]) for key in ('dx', 'dy', 'dz', 'rx', 'ry', 'rz', 's')]
+            convention = manual['convention']
+            direction = manual['direction']
+        except (KeyError, TypeError, ValueError) as exc:
+            raise ValueError("Invalid manual Helmert specification") from exc
+        if not all(isfinite(v) for v in values) or values[-1] <= -1000000:
+            raise ValueError("Helmert parameters must be finite with positive scale factor")
+        if convention not in ('position_vector', 'coordinate_frame'):
+            raise ValueError("Unknown Helmert rotation convention")
+        if direction not in ('forward', 'inverse'):
+            raise ValueError("Unknown Helmert direction")
+        step = ' '.join(f'+{key}={value:.17g}' for key, value in
+                        zip(('x', 'y', 'z', 'rx', 'ry', 'rz', 's'), values))
+        pipeline = f'+proj=pipeline +step +proj=helmert {step} +convention={convention} +exact'
+        try:
+            cartesian = _transformer(source.to_3d(), pyproj.CRS(4978)).transform(x, y, z, errcheck=True)
+            shifted = pyproj.Transformer.from_pipeline(pipeline).transform(
+                *cartesian, direction=direction.upper(), errcheck=True)
+            result = _transformer(pyproj.CRS(4978), target.to_3d()).transform(*shifted, errcheck=True)
+        except pyproj.exceptions.ProjError as exc:
+            raise ValueError(str(exc)) from exc
+        if not all(isfinite(v) for v in result):
+            raise ValueError("Manual operation produced non-finite coordinates")
+        self.last_operation = {
+            'description': f'User-specified Helmert / 用户指定七参数 · {direction} · {convention}',
+            'accuracy_metres': None, 'ballpark': False, 'area': None,
+            'pipeline': pipeline, 'direction': direction,
+        }
+        return result
 
     # ----------------- 批量 / 统一调度 -----------------
     def convert_point(self, x, y, z, src_kind, tgt_kind, source_crs, target_crs):
@@ -185,11 +285,17 @@ class CoordinateConverterCore:
           'geodetic' -> (lat, lon, h)
           'plane' -> (x, y)  2D （平面无高程意义）
 
-        同类转换与未知路径均 raise ValueError —— 调用方负责显示
-        “无需转换” 提示 / 错误对话框，这里不静默返回原值（防止 P0 #5 同类静默错）。
+        同类转换由实际 CRS 决定；相同 CRS 为等价转换。
+        新的 CRS-first 调用方使用 convert_crs，以保留可选高度。
         """
         if src_kind == tgt_kind:
-            raise ValueError(f"源与目标坐标系类型相同: {src_kind}")
+            if src_kind not in ("geodetic", "ecef", "plane"):
+                raise ValueError(f"未知坐标 kind: {src_kind}")
+            coordinates = (y, x, z) if src_kind == "geodetic" else (x, y, z)
+            result = self.convert_crs(*coordinates, source_crs, target_crs)
+            if tgt_kind == "geodetic":
+                return result[1], result[0], *result[2:]
+            return result[:2] if tgt_kind == "plane" else result
 
         if src_kind == "ecef" and tgt_kind == "geodetic":
             return self.ecef_to_geodetic(x, y, z, source_crs, target_crs)  # (lat, lon, h)

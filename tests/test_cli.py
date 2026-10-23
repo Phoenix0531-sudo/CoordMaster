@@ -88,10 +88,29 @@ def test_geodetic_to_plane_utm_is_real_projection(capsys):
     assert 4_000_000 < yp < 5_000_000, (xp, yp)
 
 
-def test_same_kind_rejected(capsys):
-    rc, _out, err = _run(["geodetic", "geodetic", "--x", "39.9", "--y", "116.4"], capsys)
+def test_same_crs_identity(capsys):
+    rc, out, err = _run(["geodetic", "geodetic", "--x", "39.9", "--y", "116.4"], capsys)
+    assert rc == 0
+    assert [float(value) for value in out.split()] == [39.9, 116.4, 0]
+    assert not err
+
+
+def test_explicit_crs_requires_height_for_ecef(capsys):
+    rc, _, err = _run([
+        "geodetic", "ecef", "--source-crs", "EPSG:4326", "--target-crs", "EPSG:4978",
+        "--x", "0", "--y", "0",
+    ], capsys)
     assert rc == 2
-    assert "相同" in err or "无需" in err
+    assert "explicit height" in err
+
+
+def test_explicit_crs_axis_order(capsys):
+    rc, out, _ = _run([
+        "geodetic", "plane", "--source-crs", "EPSG:4326", "--target-crs", "EPSG:32650",
+        "--x", "0", "--y", "117",
+    ], capsys)
+    assert rc == 0
+    assert [float(value) for value in out.split()] == [500000, 0]
 
 
 def test_single_missing_x_rejected(capsys):

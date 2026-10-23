@@ -33,6 +33,7 @@ from core import (
 from core import (
     ellipsoid_proj_string as _core_ellipsoid_proj_string,
 )
+from settings import config_path
 
 # stackedWidget_1 / stackedWidget_2 页面索引 -> 坐标类型 kind 的单一真源。
 # 必须与 ui 中两个 stackedWidget 的页面顺序严格对齐：
@@ -112,6 +113,129 @@ def _kind_for_stack_index(idx):
         ) from exc
 
 
+class AppliedProjectionDialog(QDialog):
+    """Generate and explicitly apply a CRS to one selected side."""
+
+    def __init__(self, window):
+        super().__init__(window)
+        from PySide6.QtWidgets import QFormLayout, QPlainTextEdit, QSpinBox
+        self.window = window
+        self.text = lambda zh, en: zh if window.signals._current_lang == 'zh' else en
+        self.setWindowTitle(self.text('投影 CRS', 'Projection CRS'))
+        self.resize(640, 520)
+        layout = QVBoxLayout(self)
+        form = QFormLayout()
+        self.side = QComboBox()
+        self.side.setObjectName("projectionSide")
+        self.side.addItems([self.text('源', 'Source'), self.text('目标', 'Target')])
+        self.side.setCurrentIndex(1)
+        self.projection = QComboBox()
+        self.projection.setObjectName("projectionType")
+        self.projection.addItems(["UTM", "Gauss-Krüger-3", "Gauss-Krüger-6", "Custom CRS"])
+        self.zone = QSpinBox()
+        self.zone.setObjectName("projectionZone")
+        self.zone.setRange(1, 120)
+        self.zone.setValue(50)
+        self.hemisphere = QComboBox()
+        self.hemisphere.addItems(["north", "south"])
+        self.definition = QPlainTextEdit(window.target_crs)
+        self.definition.setObjectName("projectionDefinition")
+        self.preview = QPlainTextEdit()
+        self.preview.setReadOnly(True)
+        self.preview.setObjectName("projectionPreview")
+        form.addRow(self.text('应用侧', 'Apply to'), self.side)
+        form.addRow(self.text('投影', 'Projection'), self.projection)
+        form.addRow(self.text('带号', 'Zone'), self.zone)
+        form.addRow(self.text('UTM 半球', 'Hemisphere'), self.hemisphere)
+        layout.addLayout(form)
+        hint = QLabel(self.text(
+            '生成基准 WGS84；GK 假东距 500000 m，无带号前缀。\n中央经线：GK3 = 带号 × 3°；GK6 = 带号 × 6° − 3°。\n自定义支持 EPSG / WKT / PROJ；应用后修改所选侧实际 CRS。',
+            'WGS84; GK false easting 500000 m, no zone prefix.\nCentral meridian: GK3 = zone × 3°; GK6 = zone × 6° − 3°.\nCustom: EPSG / WKT / PROJ. Apply changes the selected CRS.'))
+        hint.setWordWrap(True)
+        layout.addWidget(hint)
+        layout.addWidget(self.definition)
+        self.preview.setMaximumHeight(130)
+        layout.addWidget(self.preview)
+        self.full_definition = QPlainTextEdit()
+        self.full_definition.setReadOnly(True)
+        self.full_definition.setMaximumHeight(150)
+        self.full_definition.hide()
+        details = QPushButton(self.text('完整 WKT 定义', 'Full WKT definition'))
+        details.setCheckable(True)
+        details.toggled.connect(self.full_definition.setVisible)
+        layout.addWidget(details)
+        layout.addWidget(self.full_definition)
+        row = QHBoxLayout()
+        validate = QPushButton(self.text('校验与预览', 'Validate and preview'))
+        validate.clicked.connect(self.validate_crs)
+        apply = QPushButton(self.text('应用并关闭', 'Apply and close'))
+        apply.setObjectName("applyProjection")
+        apply.clicked.connect(self.apply_crs)
+        cancel = QPushButton(self.text('取消', 'Cancel'))
+        cancel.clicked.connect(self.reject)
+        for button in (validate, apply, cancel):
+            row.addWidget(button)
+        layout.addLayout(row)
+        self.form = form
+        self.projection.currentIndexChanged.connect(self._update_mode)
+        self._update_mode()
+        self.side.currentIndexChanged.connect(lambda: self.definition.setPlainText(
+            window.source_crs if self.side.currentIndex() == 0 else window.target_crs))
+
+    def _update_mode(self):
+        kind = self.projection.currentText()
+        custom = kind == 'Custom CRS'
+        self.definition.setVisible(custom)
+        self.form.setRowVisible(self.zone, not custom)
+        self.form.setRowVisible(self.hemisphere, kind == 'UTM')
+        if kind.endswith('-6') and self.zone.value() > 30:
+            self.zone.setValue(20)
+        elif kind in ('UTM', 'Gauss-Krüger-3') and self.zone.value() > 60:
+            self.zone.setValue(50)
+        self.validate_crs()
+
+    def generated_definition(self):
+        kind = self.projection.currentText()
+        zone = self.zone.value()
+        if kind == "Custom CRS":
+            definition = self.definition.toPlainText().strip()
+        elif kind == "UTM":
+            if zone > 60:
+                raise ValueError("UTM zone must be 1..60")
+            definition = f"EPSG:{(32600 if self.hemisphere.currentIndex() == 0 else 32700) + zone}"
+        else:
+            width = 3 if kind.endswith('-3') else 6
+            meridian = zone * width - (3 if width == 6 else 0)
+            if meridian > 180:
+                raise ValueError("Generated central meridian must be within -180..180 degrees")
+            definition = _core_crs_definition("WGS84", kind, {"central_meridian": meridian})
+        crs = pyproj.CRS.from_user_input(definition)
+        if crs.is_compound or not (crs.is_projected or crs.is_geographic or crs.is_geocentric):
+            raise ValueError("Unsupported coordinate system")
+        return definition, crs
+
+    def validate_crs(self):
+        try:
+            definition, crs = self.generated_definition()
+            self.preview.setPlainText(f"{definition}\n{crs.name}")
+            self.full_definition.setPlainText(crs.to_wkt(pretty=True))
+            return definition
+        except (ValueError, pyproj.exceptions.CRSError) as exc:
+            self.preview.setPlainText(str(exc))
+            return None
+
+    def apply_crs(self):
+        definition = self.validate_crs()
+        if definition is None:
+            return
+        if self.side.currentIndex() == 0:
+            self.window.source_crs = definition
+        else:
+            self.window.target_crs = definition
+        self.window._sync_crs()
+        self.accept()
+
+
 class ProjectionDialog(QDialog):
     # 三种显式参数投影的空设置默认值（EPSG 3857 不带参数，不在此列）。
     # load_external_data 与 load_settings 共用，避免两处重复手写。
@@ -125,12 +249,13 @@ class ProjectionDialog(QDialog):
     }
 
     def __init__(self, parent=None):
+        self.zh = getattr(parent, "_current_lang", "zh") == "zh"
         if isinstance(parent, QWidget):
             super().__init__(parent)
         else:
             super().__init__(None)
 
-        self.setWindowTitle("选择地图投影")
+        self.setWindowTitle(self._tr("选择地图投影", "Projection parameters"))
         self.setGeometry(100, 100, 600, 400)
 
         # 创建布局
@@ -169,9 +294,9 @@ class ProjectionDialog(QDialog):
             page_layout = QVBoxLayout()
 
             # 输入字段和标签
-            zone_label = QLabel("带号:")
+            zone_label = QLabel(self._tr("带号：", "Zone:"))
             zone_input = QLineEdit(page)
-            central_meridian_label = QLabel("中央经线 (度):")
+            central_meridian_label = QLabel(self._tr("中央经线（度）：", "Central meridian (degrees):"))
             central_meridian_input = QLineEdit(page)
             central_meridian_input.setReadOnly(True)
 
@@ -182,17 +307,17 @@ class ProjectionDialog(QDialog):
 
             hemisphere_combo = None
             if projection == "UTM":
-                hemisphere_label = QLabel("半球:")
+                hemisphere_label = QLabel(self._tr("半球：", "Hemisphere:"))
                 hemisphere_combo = QComboBox(page)
                 hemisphere_combo.addItems(["northern", "southern"])
                 page_layout.addWidget(hemisphere_label)
                 page_layout.addWidget(hemisphere_combo)
 
-            calc_button = QPushButton("计算中央经线", page)
+            calc_button = QPushButton(self._tr("计算中央经线", "Calculate central meridian"), page)
             page_layout.addWidget(calc_button)
             calc_button.clicked.connect(self.calculate_central_meridian)
 
-            save_button = QPushButton("保存设置", page)
+            save_button = QPushButton(self._tr("保存设置", "Save settings"), page)
             page_layout.addWidget(save_button)
             save_button.clicked.connect(self.save_settings)
 
@@ -211,16 +336,16 @@ class ProjectionDialog(QDialog):
         #  +保存按钮。用户用它“露” core.py 原本就接受任意 source_crs/target_crs 的通用点。
         custom_page = QWidget()
         custom_layout = QVBoxLayout()
-        custom_intro = QLabel(
-            "输入任意 CRS：例 EPSG:4326、EPSG:4490、+proj=utm +zone=50 +south，或一个完整 PROJ 字符串。\n"
-            "点击 Validate 让 PROJ 解析一次确认无误；输入会随保存设置持久化到 projection_settings.json。"
-        )
+        custom_intro = QLabel(self._tr(
+            "输入 EPSG 编号、PROJ 定义或 WKT。使用校验检查格式后再保存。",
+            "Enter an EPSG code, PROJ definition or WKT. Validate before saving."
+        ))
         custom_intro.setWordWrap(True)
         custom_input = QLineEdit(custom_page)
         custom_input.setPlaceholderText("EPSG:4326")
-        custom_validate_btn = QPushButton("Validate", custom_page)
+        custom_validate_btn = QPushButton(self._tr("校验", "Validate"), custom_page)
         custom_validate_btn.clicked.connect(self._validate_custom_crs)
-        custom_save_btn = QPushButton("保存设置", custom_page)
+        custom_save_btn = QPushButton(self._tr("保存设置", "Save settings"), custom_page)
         custom_save_btn.clicked.connect(self.save_settings)
         custom_layout.addWidget(custom_intro)
         custom_layout.addWidget(custom_input)
@@ -259,6 +384,9 @@ class ProjectionDialog(QDialog):
         # 加载并显示设置
         self.load_settings()
 
+    def _tr(self, zh, en):
+        return zh if self.zh else en
+
     def load_external_data(self):
         """从外部文件加载投影数据"""
         try:
@@ -281,10 +409,10 @@ class ProjectionDialog(QDialog):
         # 茗号范围校验：UTM 为 1..60；高斯-克吕格为正整数。越界不再计算中央经线。
         if self.current_projection == "UTM":
             if not (1 <= zone <= 60):
-                QMessageBox.warning(self, "带号越界", f"UTM 带号应为 1..60，当前为 {zone}")
+                QMessageBox.warning(self, self._tr("带号越界", "Invalid zone"), self._tr(f"UTM 带号应为 1..60，当前为 {zone}", f"UTM zone must be 1..60, got {zone}"))
                 return
         elif zone <= 0:
-            QMessageBox.warning(self, "带号越界", f"高斯-克吕格带号应为正整数，当前为 {zone}")
+            QMessageBox.warning(self, self._tr("带号越界", "Invalid zone"), self._tr(f"高斯-克吕格带号应为正整数，当前为 {zone}", f"Gauss-Krüger zone must be positive, got {zone}"))
             return
 
         central_meridian = None
@@ -328,7 +456,7 @@ class ProjectionDialog(QDialog):
                 hemisphere_combo.setEnabled(False)
 
             # 弹出消息框显示提示信息
-            QMessageBox.information(self, "提示", "该投影类型无需额外参数")
+            QMessageBox.information(self, self._tr("提示", "Information"), self._tr("该投影类型无需额外参数", "This projection requires no additional parameters."))
             return  # 结束函数，避免继续执行以下代码
 
         # 获取投影数据（包括默认值）
@@ -365,7 +493,7 @@ class ProjectionDialog(QDialog):
     def save_settings(self):
         """保存当前设置"""
         try:
-            file_path = "projection_settings.json"
+            file_path = config_path("projection_settings.json")
             settings_to_save = {}
 
             for projection_type in self.projection_pages:
@@ -391,7 +519,7 @@ class ProjectionDialog(QDialog):
 
     def load_settings(self):
         """加载设置"""
-        file_path = "projection_settings.json"
+        file_path = config_path("projection_settings.json")
         print(f"加载投影设置文件: {file_path}")
         try:
             with open(file_path, "r", encoding="utf-8") as file:
@@ -442,17 +570,20 @@ class ProjectionDialog(QDialog):
         crs_input = self.projection_pages["Custom CRS"]["crs_string_input"]
         text = crs_input.text().strip()
         if not text:
-            QMessageBox.warning(self, "Validate", "请先输入 CRS 字符串")
+            QMessageBox.warning(self, self._tr("校验", "Validate"), self._tr("请先输入 CRS 定义", "Enter a CRS definition first."))
             return
         try:
             crs = pyproj.CRS.from_user_input(text)
         except Exception as exc:  # pyproj.CRSError 等等，加项目不依赖具体异常类型
-            QMessageBox.critical(self, "Validate ✘", f"PROJ 解析失败：\n  {text}\n\n错误: {exc}")
+            QMessageBox.critical(self, self._tr("校验失败", "Validation failed"), self._tr(f"PROJ 解析失败：\n  {text}\n\n错误: {exc}", f"PROJ could not parse:\n  {text}\n\nError: {exc}"))
             return
         QMessageBox.information(
             self,
-            "Validate ✓",
-            f"PROJ 解析成功：\n  type: {crs.type_name}\n  axis: {len(crs.axis_info)}\n  原始: {text}",
+            self._tr("校验通过", "Validation succeeded"),
+            self._tr(
+                f"PROJ 解析成功：\n类型：{crs.type_name}\n轴数：{len(crs.axis_info)}\n定义：{text}",
+                f"PROJ parsed the CRS:\nType: {crs.type_name}\nAxes: {len(crs.axis_info)}\nDefinition: {text}",
+            ),
         )
 
     def get_projection(self):
@@ -598,6 +729,9 @@ class SignalHandler:
             act_en.setChecked(lang == "en")
             act_zh.setChecked(lang == "zh")
             save_pref(lang)
+            window = self.ui.centralwidget.window()
+            if hasattr(window, "_apply_product_language"):
+                window._apply_product_language()
 
         act_en.triggered.connect(lambda: _set("en", act_en))
         act_zh.triggered.connect(lambda: _set("zh", act_zh))
@@ -610,16 +744,15 @@ class SignalHandler:
         # 引用复用 converter / get_crs_for_kind / projection_params 单源。
         from batch_dialog import BatchDialog
 
-        # SignalHandler 持有 self.ui (Ui_COORD) 而非 QMainWindow，拿不到可用 parent。
-        # parent=None 让对话框以 top-level 出现，依旧可用（模态到点击关闭为止）。
-        dlg = BatchDialog(self)
+        dlg = BatchDialog(self, self.ui.centralwidget.window())
         dlg.exec()
 
     def show_datum_dialog(self):
         """打开 7 参数 datum 变换设置对话框（Phase 3）。"""
-        from datum_dialog import DatumTransformDialog
+        from datum_dialog import DatumTransformDialog, ManualOperationDialog
 
-        dlg = DatumTransformDialog(self)
+        window = self.ui.centralwidget.window()
+        dlg = ManualOperationDialog(window) if hasattr(window, "manual_operation") else DatumTransformDialog(self)
         dlg.exec()
 
     def show_map_preview(self):
@@ -649,14 +782,13 @@ class SignalHandler:
         # Ctrl+M 切换显隐，与多数 Qt 应用的“面板”快捷键一致。
         toggle = QAction("嵌入地图面板", self.ui.menu)
         toggle.setCheckable(True)
-        toggle.setChecked(True)
+        toggle.setChecked(False)
+        self.map_toggle_action = toggle
+        self.map_dock.visibilityChanged.connect(toggle.setChecked)
         toggle.triggered.connect(self._toggle_map_dock)
         self.ui.menu.addAction(toggle)
-        # 而后把 dock 挂到右侧 dock 区。中央控件为决对定位，dock 区不会与
-        # centralwidget 冲突 (QMainWindow 把 dock 放在 centralwidget 外环)。
-        window.addDockWidget(Qt.DockWidgetArea.RightDockWidgetArea, self.map_dock)
-        # 主窗默认 481×313；嵌入面板需更宽才不挤住中央控件。
-        window.resize(900, 560)
+        # Dock remains independently resizable; Designer owns the main window size.
+        window.addDockWidget(Qt.DockWidgetArea.BottomDockWidgetArea, self.map_dock)
         self.map_dock.refresh()
 
     def _toggle_map_dock(self, checked: bool) -> None:
@@ -684,7 +816,7 @@ class SignalHandler:
         文件不存在 / 解析失败时静默回退默认 identity；该文件是可选的。
         """
         try:
-            with open("datum_transforms.json", "r", encoding="utf-8") as fh:
+            with open(config_path("datum_transforms.json"), "r", encoding="utf-8") as fh:
                 saved = json.load(fh)
         except (FileNotFoundError, json.JSONDecodeError, OSError):
             return
@@ -707,6 +839,10 @@ class SignalHandler:
         return _core_ellipsoid_proj_string(ellipsoid, getattr(self, "datum_transforms", _DEFAULT_DATUM_TRANSFORMS))
 
     def show_projection_dialog(self):
+        window = self.ui.centralwidget.window()
+        if hasattr(window, "source_crs"):
+            AppliedProjectionDialog(window).exec()
+            return
         dialog = ProjectionDialog(self)
         if dialog.exec() == QDialog.Accepted:
             # 当前选中投影类型由 ProjectionDialog 维护，无额外 KeyError 风险
@@ -764,8 +900,8 @@ class SignalHandler:
     def perform_conversion(self):
         try:
             # 获取用户选择的椭球和投影
-            source_ellipsoid = self.ui.comboBox_3.currentText()
-            target_ellipsoid = self.ui.comboBox_4.currentText()
+            source_ellipsoid = list(_ELLIPSOID_GEOM)[self.ui.comboBox_3.currentIndex()]
+            target_ellipsoid = list(_ELLIPSOID_GEOM)[self.ui.comboBox_4.currentIndex()]
             source_projection = self.ui.comboBox_5.currentText()
             target_projection = self.ui.comboBox_6.currentText()
 
@@ -808,8 +944,8 @@ class SignalHandler:
                 h = float(self.ui.lineEdit_8.text())
 
                 # 将 DMS 转换为十进制度
-                lat = self.converter.convert_dms_to_decimal(lat_str)
-                lon = self.converter.convert_dms_to_decimal(lon_str)
+                lat = self.converter.parse_angle(lat_str, "lat")
+                lon = self.converter.parse_angle(lon_str, "lon")
                 # Phase 4: 捕获输入端的 lon/lat，供地图预览打「输入点」。只有 geodetic
                 # 输入才直接拿到 lon/lat；ECEF / plane 输入无地理经纬意义不取。
                 self.last_input_geodetic = (lon, lat)

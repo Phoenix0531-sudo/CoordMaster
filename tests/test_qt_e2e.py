@@ -53,26 +53,11 @@ def test_geodetic_to_utm_south_shows_real_plane_coords(mainwindow):
     silent-identity output (116.4, 39.9) we saw before P0 #5."""
     win = mainwindow
     ui = win.ui
-    sig = win.signals
-
-    # Simulate projection dialog Accept with UTM zone=50, southern hemisphere.
-    # Mirror ProjectionDialog.get_projection() shape for all four projection
-    # keys the dialog tracks (extras remain empty).
-    sig.projection_params = {
-        "Gauss-Krüger-3": {"zone": "", "central_meridian": "", "hemisphere": ""},
-        "Gauss-Krüger-6": {"zone": "", "central_meridian": "", "hemisphere": ""},
-        "UTM": {"zone": "50", "hemisphere": "southern", "central_meridian": ""},
-        "EPSG 3857": {"zone": "", "central_meridian": "", "hemisphere": ""},
-    }
-
-    # Source: geodetic, Target: plane.
-    ui.stackedWidget_1.setCurrentIndex(1)
-    ui.stackedWidget_2.setCurrentIndex(2)
-
-    _set_combo(ui.comboBox_3, "WGS84")  # source ellipsoid
-    _set_combo(ui.comboBox_4, "WGS84")  # target ellipsoid
-    _set_combo(ui.comboBox_5, "Gauss-Krüger-3")  # source projection (n/a for geodetic kind)
-    _set_combo(ui.comboBox_6, "UTM")  # target projection -> plane
+    # Current product path: source and target are selected by actual CRS,
+    # not by the hidden legacy ellipsoid/projection combo boxes.
+    win.source_crs = "EPSG:4326"
+    win.target_crs = "EPSG:32750"  # UTM zone 50S
+    win._sync_crs()
 
     # Beijing-ish geodetic input via DMS (39:54:0N, 116:24:0E, h=50 m).
     ui.lineEdit_6.setText("39:54:0N")
@@ -105,29 +90,17 @@ def test_geodetic_to_utm_south_shows_real_plane_coords(mainwindow):
     )
 
 
-def test_same_kind_conversion_surfaces_noop_dialog(mainwindow, monkeypatch):
-    """Click conversion with source==target kind must surface the
-    'no need to convert' information dialog rather than silently no-op."""
-    import signals as signals_mod
-
-    seen = {}
-
-    def fake_information(parent, title, text, *a, **kw):
-        seen["title"] = title
-        seen["text"] = text
-
-    monkeypatch.setattr(signals_mod.QMessageBox, "information", fake_information)
-
+def test_identical_crs_conversion_returns_identity(mainwindow):
+    """An explicitly selected identical CRS is a valid identity conversion."""
     win = mainwindow
     ui = win.ui
-    # Both source and target = ECEF (stackedWidget index 0 == 0).
-    ui.stackedWidget_1.setCurrentIndex(0)
-    ui.stackedWidget_2.setCurrentIndex(0)
-    # Lightly populate ECEF input to avoid floating parse errors
+    win.source_crs = win.target_crs = "EPSG:4978"
+    win._sync_crs()
     ui.lineEdit.setText("-2178657.0")
     ui.lineEdit_4.setText("4388876.0")
     ui.lineEdit_5.setText("4069505.0")
     ui.pushButton.click()
-
-    assert seen.get("title") == "无需转换", seen
-    assert "源与目标坐标系类型相同" in seen.get("text", ""), seen
+    assert [float(ui.lineEdit_12.text()), float(ui.lineEdit_13.text()), float(ui.lineEdit_14.text())] == [
+        -2178657.0, 4388876.0, 4069505.0,
+    ]
+    assert ui.copyResult.isEnabled()

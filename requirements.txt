@@ -1,6 +1,6 @@
 # Runtime
-PySide6>=6.6
-pyproj>=3.0
+PySide6-Essentials>=6.12,<7
+pyproj>=3.8,<4
 # Dev (kept in sync with pyproject.toml [project.optional-dependencies].dev
 # so `pip install -r requirements.txt` can also run the test suite)
 pytest>=8.0

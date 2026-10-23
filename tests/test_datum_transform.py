@@ -250,13 +250,13 @@ def test_menu_has_datum_action_and_show_datum_dialog_opens(mainwindow):
 
     import datum_dialog as dd
 
-    original = dd.DatumTransformDialog.exec
-    dd.DatumTransformDialog.exec = fake_exec
+    original = dd.ManualOperationDialog.exec
+    dd.ManualOperationDialog.exec = fake_exec
     try:
         mainwindow.signals.show_datum_dialog()
     finally:
-        dd.DatumTransformDialog.exec = original
-    assert isinstance(constructed.get("dlg"), datum_dialog.DatumTransformDialog)
+        dd.ManualOperationDialog.exec = original
+    assert isinstance(constructed.get("dlg"), datum_dialog.ManualOperationDialog)
 
 
 # ----------------------------------------------------------------------
@@ -299,7 +299,7 @@ def test_datum_dialog_save_writes_json_and_live_state(mainwindow, tmp_path):
     assert sh.datum_transforms["国家80"] == expected
 
     # File written to CWD == tmp_path (monkeypatched).
-    out_file = tmp_path / "datum_transforms.json"
+    out_file = tmp_path / "config" / "datum_transforms.json"
     assert out_file.exists()
     saved = json.loads(out_file.read_text(encoding="utf-8"))
     assert saved["国家80"] == expected
@@ -321,7 +321,7 @@ def test_load_datum_transforms_reads_json(mainwindow, tmp_path):
         "北京54": "10,20,30,0,0,0,0",
         "国家80": "5,-5,1,0,0,0,0",
     }
-    (tmp_path / "datum_transforms.json").write_text(json.dumps(payload, ensure_ascii=False), encoding="utf-8")
+    (tmp_path / "config" / "datum_transforms.json").write_text(json.dumps(payload, ensure_ascii=False), encoding="utf-8")
 
     sh = mainwindow.signals
     # Reset to defaults then re-load so we test the load path directly.

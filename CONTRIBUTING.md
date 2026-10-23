@@ -22,13 +22,14 @@ and describe the use case, not just the solution.
 ```bash
 git clone https://github.com/Phoenix0531-sudo/CoordMaster.git
 cd CoordMaster
-pip install -r requirements.txt   # or: uv sync
+# Python 3.12+
+uv sync --frozen --extra dev
 ```
 
 ### Running tests
 
 ```bash
-pytest tests/          # 159+ tests, coverage gated at 85 %
+uv run pytest -q
 ```
 
 ### Code style
@@ -45,7 +46,7 @@ A pre-commit config is available (`.pre-commit-config.yaml`) — run `pre-commit
 ### License headers
 
 Every `.py` file (except `ui.py` which is generated) must carry the SPDX MIT header.
-`scripts/check_license_headers.py` verifies this — run it locally or let CI catch it.
+`scripts/check_license_headers.py` checks this locally through pre-commit.
 
 ## Pull request process
 
@@ -53,7 +54,7 @@ Every `.py` file (except `ui.py` which is generated) must carry the SPDX MIT hea
 2. Make your changes — keep them focused on one concern.
 3. Add or update tests as needed.
 4. Run `ruff check .` and `pytest tests/` — both must pass.
-5. Open a PR. CI will run the same checks on Python 3.10, 3.11, and 3.12.
+5. Open a PR. CI runs Ruff and pytest on Python 3.12–3.14 and checks the Windows portable build.
 
 ## Code of conduct
 

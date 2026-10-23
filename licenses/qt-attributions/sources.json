@@ -1,0 +1,262 @@
+[
+  {
+    "file": "qt-attribution-llvmpipe.html",
+    "source": "https://doc.qt.io/qt-6/qt-attribution-llvmpipe.html",
+    "sha256": "55432A584D21F4C4C7E058A5244C5488BDA97F94182504B723A668DE203D210F"
+  },
+  {
+    "file": "qtcore-attribution-blake2.html",
+    "source": "https://doc.qt.io/qt-6/qtcore-attribution-blake2.html",
+    "sha256": "E3092B0D857867FCC6E1ECF7382A0624F96AFBF8558BDD44B3BA9872BD460378"
+  },
+  {
+    "file": "qtcore-attribution-doubleconversion.html",
+    "source": "https://doc.qt.io/qt-6/qtcore-attribution-doubleconversion.html",
+    "sha256": "F7E844ECC5A777A788CF5A41C3248098960DEA047DDE341ADA5E1709337C6B88"
+  },
+  {
+    "file": "qtcore-attribution-easing.html",
+    "source": "https://doc.qt.io/qt-6/qtcore-attribution-easing.html",
+    "sha256": "2300B6737D4F2BE0F3CBF9071D454B7364F3BA21E9EAE48B03BE7E10E04198C0"
+  },
+  {
+    "file": "qtcore-attribution-forkfd.html",
+    "source": "https://doc.qt.io/qt-6/qtcore-attribution-forkfd.html",
+    "sha256": "FB2E577A3340A047EAB8DA43DA557DD8EFB795DF49A2BA465A8FBABB0B345516"
+  },
+  {
+    "file": "qtcore-attribution-md4.html",
+    "source": "https://doc.qt.io/qt-6/qtcore-attribution-md4.html",
+    "sha256": "68843E9E30CBF8E67D8CF137CC7F77D0236F35D573C136A590E01B6C6748814D"
+  },
+  {
+    "file": "qtcore-attribution-md5.html",
+    "source": "https://doc.qt.io/qt-6/qtcore-attribution-md5.html",
+    "sha256": "74F01A980D3A5396941BD785AF994F5988E4C16126B6F2635BE25C56121B390A"
+  },
+  {
+    "file": "qtcore-attribution-pcre2-sljit.html",
+    "source": "https://doc.qt.io/qt-6/qtcore-attribution-pcre2-sljit.html",
+    "sha256": "E1AAB294A1B07AA43251CAED51F4448A75637DFA8A75CFBA2634DC65A0061631"
+  },
+  {
+    "file": "qtcore-attribution-pcre2.html",
+    "source": "https://doc.qt.io/qt-6/qtcore-attribution-pcre2.html",
+    "sha256": "71666D2F36CF9EA24D5E16C8236729E4EB7FCAF498F6DDBAD20F8985DC878997"
+  },
+  {
+    "file": "qtcore-attribution-qeventdispatcher-cf.html",
+    "source": "https://doc.qt.io/qt-6/qtcore-attribution-qeventdispatcher-cf.html",
+    "sha256": "3510C3E05D1F5C618CFDC1F84E91E9D75CF7FCC54AF73DCA604009D087E686DB"
+  },
+  {
+    "file": "qtcore-attribution-rfc6234.html",
+    "source": "https://doc.qt.io/qt-6/qtcore-attribution-rfc6234.html",
+    "sha256": "6389B1B868BFB807530F7B329344560F54E407AFD1C71C28018A865AA2A7997A"
+  },
+  {
+    "file": "qtcore-attribution-sha1.html",
+    "source": "https://doc.qt.io/qt-6/qtcore-attribution-sha1.html",
+    "sha256": "44C5EB3A79CF07D4D2D2E2DCBA6F9DF5F8E648735CDF8B52341AA0F500DB5FBE"
+  },
+  {
+    "file": "qtcore-attribution-sha3-endian.html",
+    "source": "https://doc.qt.io/qt-6/qtcore-attribution-sha3-endian.html",
+    "sha256": "FB64E26629A6EF0062BBFE17D665AA99B061C7477DB2A41988430DADFDF58750"
+  },
+  {
+    "file": "qtcore-attribution-sha3-keccak.html",
+    "source": "https://doc.qt.io/qt-6/qtcore-attribution-sha3-keccak.html",
+    "sha256": "632754C5C76D78612874AF4BBC926B2E7EFB64ECC87C3B4BF264F29F7ECD86DF"
+  },
+  {
+    "file": "qtcore-attribution-siphash.html",
+    "source": "https://doc.qt.io/qt-6/qtcore-attribution-siphash.html",
+    "sha256": "3C637F5319C33D43ECE28B2C15E47046072A7D532A5CB7767DBE40E2A745B024"
+  },
+  {
+    "file": "qtcore-attribution-tika-mimetypes.html",
+    "source": "https://doc.qt.io/qt-6/qtcore-attribution-tika-mimetypes.html",
+    "sha256": "B0D1E85AB6DCF608A5B57A8A308E8CB9997C9E9DAA26F1BE1415427FBD2DC164"
+  },
+  {
+    "file": "qtcore-attribution-tinycbor.html",
+    "source": "https://doc.qt.io/qt-6/qtcore-attribution-tinycbor.html",
+    "sha256": "E109EF0416901192817956F6A778F8E064FC193EE956447C176887A82FDFE31F"
+  },
+  {
+    "file": "qtcore-attribution-tlexpected.html",
+    "source": "https://doc.qt.io/qt-6/qtcore-attribution-tlexpected.html",
+    "sha256": "997CAF280206E36CA156175F5E8BC599AA34AA362B01A253BDCD219776654708"
+  },
+  {
+    "file": "qtcore-attribution-unicode-character-database.html",
+    "source": "https://doc.qt.io/qt-6/qtcore-attribution-unicode-character-database.html",
+    "sha256": "AA1A8AFFA2AE1814EFAC4A022A4BEBE5BB153C7389C404E9C0E974CC7958733D"
+  },
+  {
+    "file": "qtcore-attribution-unicode-cldr.html",
+    "source": "https://doc.qt.io/qt-6/qtcore-attribution-unicode-cldr.html",
+    "sha256": "2791E5673AC12672990BEF5A4D8D1D383AD528DC827A53440B828CABDFC4C762"
+  },
+  {
+    "file": "qtcore-attribution-zlib.html",
+    "source": "https://doc.qt.io/qt-6/qtcore-attribution-zlib.html",
+    "sha256": "DDB1332D9BAA9B5BF3DC5B8E3DA7DCD96BC404CAC46393E17E68938E64D1260F"
+  },
+  {
+    "file": "qtgui-attribution-aglfn.html",
+    "source": "https://doc.qt.io/qt-6/qtgui-attribution-aglfn.html",
+    "sha256": "84B55313230D0A939E71B22A782D4AC7E1515157733A2D11401F7FE7465FE67B"
+  },
+  {
+    "file": "qtgui-attribution-android-native-style.html",
+    "source": "https://doc.qt.io/qt-6/qtgui-attribution-android-native-style.html",
+    "sha256": "AA2E458C7EB5E9D0E6213337C5C8D27DF8271AC66F151929F2C35763AD1DDEDE"
+  },
+  {
+    "file": "qtgui-attribution-cocoa-platform-plugin.html",
+    "source": "https://doc.qt.io/qt-6/qtgui-attribution-cocoa-platform-plugin.html",
+    "sha256": "EC0C9F3F2898DD02BC43CC242ED01F478804A9E7C85C93F81E4AB14A599B2BF3"
+  },
+  {
+    "file": "qtgui-attribution-d3d12memoryallocator.html",
+    "source": "https://doc.qt.io/qt-6/qtgui-attribution-d3d12memoryallocator.html",
+    "sha256": "E804441E4A06064396C64D59CCED7365A7CF8A0E86C323DB64E842E68AE67FF7"
+  },
+  {
+    "file": "qtgui-attribution-dejayvu.html",
+    "source": "https://doc.qt.io/qt-6/qtgui-attribution-dejayvu.html",
+    "sha256": "9517CDE702CF92CF7BDEBC4D2DC87386D31D60756F40A080D823A084F5AC14A8"
+  },
+  {
+    "file": "qtgui-attribution-emoji-segmenter.html",
+    "source": "https://doc.qt.io/qt-6/qtgui-attribution-emoji-segmenter.html",
+    "sha256": "51CDE7AE6BF492338DCDD22AE82F6205B10AAE12EAD9BCB78554DA8AB7CB0B9F"
+  },
+  {
+    "file": "qtgui-attribution-freetype-bdf.html",
+    "source": "https://doc.qt.io/qt-6/qtgui-attribution-freetype-bdf.html",
+    "sha256": "C3B708445F7ECBE7270952B9FA42C0DD2FEEE188A0B90799F6A1CE7CC98DF417"
+  },
+  {
+    "file": "qtgui-attribution-freetype-pcf.html",
+    "source": "https://doc.qt.io/qt-6/qtgui-attribution-freetype-pcf.html",
+    "sha256": "6A67ABAC65B319D5769E457676BEA5D125DFDA06B6A7FF326C0D7D237DA48F36"
+  },
+  {
+    "file": "qtgui-attribution-freetype-zlib.html",
+    "source": "https://doc.qt.io/qt-6/qtgui-attribution-freetype-zlib.html",
+    "sha256": "F8A81BE189D1A45C1A97FC782AED6787432CA89354EA265D9A06CB120C788B2C"
+  },
+  {
+    "file": "qtgui-attribution-freetype.html",
+    "source": "https://doc.qt.io/qt-6/qtgui-attribution-freetype.html",
+    "sha256": "A0EE18CD875B4A0188A9C343D3686FD3FC4BAA369B60242C1DFADBB337894EA4"
+  },
+  {
+    "file": "qtgui-attribution-grayraster.html",
+    "source": "https://doc.qt.io/qt-6/qtgui-attribution-grayraster.html",
+    "sha256": "AB886BDC562706610B4F6DD0981FED5F87BFA9C2504D0D7CBEF92F0734DF112B"
+  },
+  {
+    "file": "qtgui-attribution-harfbuzz-ng.html",
+    "source": "https://doc.qt.io/qt-6/qtgui-attribution-harfbuzz-ng.html",
+    "sha256": "67ED724619B820E6FCFB3A0F2CD7DF3F84542E693239014081C843CD75E640E5"
+  },
+  {
+    "file": "qtgui-attribution-icc-srgb-color-profile.html",
+    "source": "https://doc.qt.io/qt-6/qtgui-attribution-icc-srgb-color-profile.html",
+    "sha256": "2ECB637312D9F522C3E3C207C96B39AC172411E3CB98F0A6835C6DA84340C99C"
+  },
+  {
+    "file": "qtgui-attribution-libjpeg.html",
+    "source": "https://doc.qt.io/qt-6/qtgui-attribution-libjpeg.html",
+    "sha256": "35C72526D9E937758576A5F16FEDFEE306D2F6F274088561B340ED04A18C0E56"
+  },
+  {
+    "file": "qtgui-attribution-libpng.html",
+    "source": "https://doc.qt.io/qt-6/qtgui-attribution-libpng.html",
+    "sha256": "9EC6D5F9B33C0BCD6C4B81122A533B88CBEE49C983981527A082D5589E00D780"
+  },
+  {
+    "file": "qtgui-attribution-md4c.html",
+    "source": "https://doc.qt.io/qt-6/qtgui-attribution-md4c.html",
+    "sha256": "95501A73A53FFFF1FD22D420ABD466A0BA83D021764D855C14914801B78B7519"
+  },
+  {
+    "file": "qtgui-attribution-opengl-es2-headers.html",
+    "source": "https://doc.qt.io/qt-6/qtgui-attribution-opengl-es2-headers.html",
+    "sha256": "EF33B009645D7F87C52A0B51DEF5731147B0B4C59C03F5B351F88A0AB6974D3A"
+  },
+  {
+    "file": "qtgui-attribution-opengl-headers.html",
+    "source": "https://doc.qt.io/qt-6/qtgui-attribution-opengl-headers.html",
+    "sha256": "E23FCFF62C6FC0E16C03E042EE2E47BDDE486522AE1703F0210F2E3918650E4C"
+  },
+  {
+    "file": "qtgui-attribution-pixman.html",
+    "source": "https://doc.qt.io/qt-6/qtgui-attribution-pixman.html",
+    "sha256": "5B3B6A2DD7DB6C2EC69EC5E995A79835691673D27EC554486F8986B2F4310A32"
+  },
+  {
+    "file": "qtgui-attribution-rhi-miniengine-d3d12-mipmap.html",
+    "source": "https://doc.qt.io/qt-6/qtgui-attribution-rhi-miniengine-d3d12-mipmap.html",
+    "sha256": "2B77989967398EE245DFF53CA4272F9AD79039AC787417E97D2831B04D777B5D"
+  },
+  {
+    "file": "qtgui-attribution-smooth-scaling-algorithm.html",
+    "source": "https://doc.qt.io/qt-6/qtgui-attribution-smooth-scaling-algorithm.html",
+    "sha256": "946C6F288F46FF28E9B43930B813384EFD00251390AB6F16D09070D976D549BE"
+  },
+  {
+    "file": "qtgui-attribution-vulkan-xml-spec.html",
+    "source": "https://doc.qt.io/qt-6/qtgui-attribution-vulkan-xml-spec.html",
+    "sha256": "F3F042A81DB977E89351D2409348727580667A60EAE9249EF7B1EBD17C0BE3EE"
+  },
+  {
+    "file": "qtgui-attribution-vulkanmemoryallocator.html",
+    "source": "https://doc.qt.io/qt-6/qtgui-attribution-vulkanmemoryallocator.html",
+    "sha256": "CA54F612FA8B97ABD338308E67940CA44D7B3B9BC55868438C99C05E89EE988C"
+  },
+  {
+    "file": "qtgui-attribution-webgradients.html",
+    "source": "https://doc.qt.io/qt-6/qtgui-attribution-webgradients.html",
+    "sha256": "915F55EC16EBFF896A74692C5EEF5CA45F6AF8C7DC2F4DC2AC2A92A1FE5F9DF2"
+  },
+  {
+    "file": "qtgui-attribution-wintab.html",
+    "source": "https://doc.qt.io/qt-6/qtgui-attribution-wintab.html",
+    "sha256": "2DF10517AAABA05291EB05CF361EC00690E14244F2FFF241A120654C78671B97"
+  },
+  {
+    "file": "qtgui-attribution-xcb-xinput.html",
+    "source": "https://doc.qt.io/qt-6/qtgui-attribution-xcb-xinput.html",
+    "sha256": "4F9082895E6AFC8B56F0A2C25B411180887E58B27DB9EE807C79770C584EDF61"
+  },
+  {
+    "file": "qtgui-attribution-xserverhelper.html",
+    "source": "https://doc.qt.io/qt-6/qtgui-attribution-xserverhelper.html",
+    "sha256": "FD6F484C84BE899D82D003475A900CDD7ED4CA6C648A1F0D070E35C7EB759AAB"
+  },
+  {
+    "file": "qtimageformats-attribution-libtiff.html",
+    "source": "https://doc.qt.io/qt-6/qtimageformats-attribution-libtiff.html",
+    "sha256": "7242CE571E4B177C4EB899F46EEDF4D7C3D82D26AC03992774022EAE61D7009C"
+  },
+  {
+    "file": "qtimageformats-attribution-libwebp.html",
+    "source": "https://doc.qt.io/qt-6/qtimageformats-attribution-libwebp.html",
+    "sha256": "80C7635AA866CC820023FD0E777D3F003B11440980A785F01F8E2D1F7147DBFF"
+  },
+  {
+    "file": "qtnetwork-attribution-libpsl.html",
+    "source": "https://doc.qt.io/qt-6/qtnetwork-attribution-libpsl.html",
+    "sha256": "0475F8D9A509AB3988806877EF3CEF35F249A9294F247AF78FA86BDDA1F83F16"
+  },
+  {
+    "file": "qtnetwork-attribution-psl-data.html",
+    "source": "https://doc.qt.io/qt-6/qtnetwork-attribution-psl-data.html",
+    "sha256": "BEFF6A136244F6C849B681704036956894EF7C76159924CD3B9D573D26F3CBF3"
+  }
+]

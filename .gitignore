@@ -148,3 +148,6 @@ Thumbs.db
 .pytest_out.txt
 .rel_notes.md
 language.json
+
+# Local agent execution logs (not application data)
+.pi/tasks/

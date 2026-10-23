@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+- CRS-first offline desktop UI with responsive navigation, explicit manual Helmert operation and collapsed full CRS definitions.
+- GUI CSV exports preserve original fields by default; legacy coordinate-only output remains available.
+- Windows portable ZIP is the release target; local Python packaging and CLI entry points remain supported.
+- CI now runs Ruff/pytest on Python 3.12–3.14 and a Windows build, without Docker/PyPI publishing or automated badge commits. Coverage is optional diagnostic output.
+- Earlier entries below describe historical releases, including superseded UI and CI behavior.
+
 ## [0.4.1] - 2026-08-16
 
 ### Fixed

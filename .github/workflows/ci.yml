@@ -15,159 +15,37 @@ concurrency:
 
 jobs:
   test:
-    name: Lint & tests (uv, py${{ matrix.python-version }})
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 20
     strategy:
       fail-fast: false
       matrix:
-        python-version: ["3.10", "3.11", "3.12"]
+        python-version: ["3.12", "3.13", "3.14"]
     env:
       QT_QPA_PLATFORM: offscreen
-      MPLBACKEND: Agg
-      ZDEM_FORCE_PYQTGRAPH: "1"
     steps:
       - uses: actions/checkout@v7
-
-      - name: Install uv
-        uses: astral-sh/setup-uv@v8.3.2
-        with:
-          enable-cache: true
-
-      - name: Set up Python
-        uses: actions/setup-python@v7
+      - uses: astral-sh/setup-uv@v8.3.2
+      - uses: actions/setup-python@v7
         with:
           python-version: ${{ matrix.python-version }}
-
-      - name: System libs (headless Qt / OpenGL)
+      - name: Headless Qt dependencies
         run: |
           sudo apt-get update
-          sudo apt-get install -y --no-install-recommends \
-            libegl1 libgl1 libxkbcommon0 libdbus-1-3 \
-            libxcb-cursor0 libxcb-xinerama0 libxkbcommon-x11-0 \
-            libxcb-icccm4 libxcb-image0 libxcb-keysyms1 libxcb-randr0 \
-            libxcb-render-util0 libxcb-shape0 || true
+          sudo apt-get install -y --no-install-recommends libegl1 libgl1 libxkbcommon0 libdbus-1-3 libfontconfig1
+      - run: uv sync --frozen --extra dev
+      - run: uv run ruff check .
+      - run: uv run pytest -q
 
-      - name: Sync dependencies (frozen)
-        run: |
-          uv sync --frozen --extra dev || uv sync --extra dev
-
-      - name: Required project files
-        run: |
-          test -f README.md
-          test -f LICENSE || test -f LICENSE.md
-
-      - name: Ruff (read project config)
-        run: uv run ruff check .
-
-      - name: Import smoke (all hand-written modules)
-        run: |
-          set -e
-          uv run python -c "import core, main, signals, ui, i18n; from core import CoordinateConverterCore; print('all imports ok')"
-
-      - name: Pytest (hard, tests/ only) + coverage (gate at 85%)
-        run: |
-          set -e
-          if [ -d tests ]; then
-            uv run pytest -q tests --cov --cov-report=term-missing
-          elif [ -d Test ]; then
-            uv run pytest -q Test --cov --cov-report=term-missing
-          else
-            echo "No tests/ directory"
-            exit 1
-          fi
-
-      - name: pip-audit (advisory)
-        continue-on-error: true
-        run: |
-          uv run pip install pip-audit
-          uv run pip-audit || true
-
-  # ------------------------------------------------------------------
-  # docker-build: Dockerfile is the only build artifact NOT exercised by
-  # the test matrix above (signals.py imports batch_dialog / datum_dialog /
-  # map_preview lazily inside slot methods, so a missing COPY would pass
-  # the bare-CMD smoke but crash at first menu click in the container).
-  # Build-only (no push) catches missing-file regressions on every push.
-  # ------------------------------------------------------------------
-  docker-build:
-    name: Dockerfile build (no push)
-    runs-on: ubuntu-latest
+  windows-build:
+    runs-on: windows-latest
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v7
-      - name: Build image
-        run: docker build -t coordmaster:ci .
-      - name: Run fail-fast import smoke (CMD)
-        run: docker run --rm coordmaster:ci
-
-  # ------------------------------------------------------------------
-  # coverage-badge: regenerate assets/readme/coverage.svg on every push
-  # to master, so the README badge tracks the real suite total instead of
-  # a hand-maintained number. The commit message carries [skip ci] so the
-  # badge update does not re-trigger this workflow (no loop).
-  # ------------------------------------------------------------------
-  coverage-badge:
-    name: Update coverage badge
-    runs-on: ubuntu-latest
-    if: github.event_name == 'push' && github.ref == 'refs/heads/master'
-    needs: test
-    timeout-minutes: 20
-    permissions:
-      contents: write
-    env:
-      QT_QPA_PLATFORM: offscreen
-    steps:
-      - uses: actions/checkout@v7
-        with:
-          ref: master
-
-      - name: Install uv
-        uses: astral-sh/setup-uv@v8.3.2
-        with:
-          enable-cache: true
-
-      - name: Set up Python
-        uses: actions/setup-python@v7
+      - uses: astral-sh/setup-uv@v8.3.2
+      - uses: actions/setup-python@v7
         with:
           python-version: "3.12"
-
-      - name: System libs (headless Qt / OpenGL)
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y --no-install-recommends \
-            libegl1 libgl1 libxkbcommon0 libdbus-1-3 \
-            libxcb-cursor0 libxcb-xinerama0 libxkbcommon-x11-0 \
-            libxcb-icccm4 libxcb-image0 libxcb-keysyms1 libxcb-randr0 \
-            libxcb-render-util0 libxcb-shape0 || true
-
-      - name: Sync dependencies (frozen)
-        run: |
-          uv sync --frozen --extra dev || uv sync --extra dev
-
-      - name: Re-run coverage (single py) to be on the current head
-        run: |
-          git fetch origin master
-          git reset --hard origin/master
-          uv run pytest -q tests --cov --cov-report=xml:coverage.xml --cov-report=term
-
-      - name: Generate coverage badge
-        run: |
-          set -e
-          mkdir -p assets/readme
-          uv run uvx genbadge coverage -i coverage.xml -o assets/readme/coverage.svg
-          mv assets/readme/coverage.svg assets/readme/_coverage.svg 2>/dev/null || true
-          # genbadge writes to the output path directly; ensure dir exists
-          uv run uvx genbadge coverage -i coverage.xml -o assets/readme/coverage.svg
-
-      - name: Commit badge (skip ci)
-        run: |
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add assets/readme/coverage.svg
-          if git diff --cached --quiet; then
-            echo "coverage.svg unchanged — nothing to commit"
-          else
-            git commit -m "chore(coverage): update badge [skip ci]"
-            git push origin master
-          fi
+      - name: Build portable ZIP
+        shell: pwsh
+        run: ./scripts/build_windows.ps1

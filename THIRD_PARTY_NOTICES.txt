@@ -1,0 +1,61 @@
+CoordMaster — Third-party software notices
+
+CoordMaster source code is licensed under MIT (see LICENSE.txt in the
+portable distribution).
+
+The Windows portable archive also includes separately licensed components:
+
+Qt for Python / PySide6-Essentials and Shiboken6 (6.12.0)
+  Copyright The Qt Company and contributors.
+  Distributed under the applicable open-source Qt/PySide licenses,
+  including LGPLv3 and GPLv3 alternatives, or a commercial license.
+  License terms and source: https://www.qt.io/licensing/open-source-lgpl-obligations
+  Qt source distributions: https://download.qt.io/official_releases/qt/
+  PySide source: https://code.qt.io/cgit/pyside/pyside-setup.git/
+
+pyproj (3.8.0)
+  Copyright pyproj contributors.
+  MIT license. Source: https://github.com/pyproj4/pyproj
+
+PROJ (provided with pyproj)
+  Copyright PROJ contributors.
+  MIT license. Source: https://github.com/OSGeo/PROJ
+
+Python and bundled Python runtime components
+  Python Software Foundation License.
+  https://docs.python.org/3/license.html
+
+License material shipped in licenses/:
+  versions.json records the runtime versions at build time.
+  Python-LICENSE.txt and distribution license directories are copied verbatim
+  from the installed runtime/wheels. LGPL-3.0.txt and GPL-3.0.txt are GNU texts.
+  qt-attributions/ preserves upstream Qt third-party attribution HTML pages;
+  the collection can include platform-specific components not used on Windows.
+  A commercial-license text included by a wheel is not a commercial license
+  grant to CoordMaster or its recipients.
+
+LGPL user rights and replacement:
+  This portable onedir build dynamically loads Qt/PySide/Shiboken libraries.
+  With the app closed, keep a copy of the extracted folder, then replace the
+  compatible DLLs in _internal and the matching plugins in _internal/PySide6.
+  Keep architecture, Qt ABI and Python extension ABI compatible. Run the EXE
+  from that folder to test the replacement. No signature check or activation
+  mechanism is intentionally imposed by CoordMaster on these libraries.
+  Modification and reverse engineering for debugging modifications to LGPL
+  libraries are not prohibited by CoordMaster. Retain applicable notices.
+  This describes the layout, not a completed binary-replacement acceptance test.
+
+Redistribution review still required:
+  LGPL corresponding-source delivery/access and installation-information
+  obligations must be satisfied for the exact libraries distributed; links
+  alone and dynamic linking alone are not proof of compliance. The distributor
+  must retain/provide the matching source and build information as required.
+  Bundled native dependencies also include OpenSSL, curl, TIFF, JPEG, SQLite,
+  zlib, liblzma, libffi, Mesa and Microsoft runtime libraries. Their exact build
+  provenance and complete corresponding notices must be reconciled before
+  public redistribution. This notice is not a legal compliance certification.
+
+Official guidance:
+  https://www.qt.io/development/open-source-lgpl-obligations
+  https://doc.qt.io/qtforpython-6/licenses.html
+  https://doc.qt.io/qt-6/licenses-used-in-qt.html

@@ -1,0 +1,456 @@
+"""Real Windows portable executable checks: independent process, GUI clicks, CSV.
+
+Run on Windows after a successful build:
+    uv run --offline --with pywinauto --with Pillow python scripts/verify_portable.py
+
+Only temporary user preferences and CSV input/output are created.
+"""
+from __future__ import annotations
+
+import csv
+import math
+import os
+import subprocess
+import sys
+import tempfile
+import time
+import zipfile
+from pathlib import Path
+
+from pywinauto import Desktop
+
+ROOT = Path(__file__).resolve().parents[1]
+ARCHIVE = ROOT / "dist" / "CoordMaster-Windows-x64.zip"
+
+
+def control(window, name, kind=None):
+    for item in window.descendants(control_type=kind):
+        if item.element_info.automation_id.endswith("." + name):
+            return item
+    raise AssertionError(f"Could not find {name!r} in {window.window_text()!r}")
+
+
+def click(button):
+    if hasattr(button, "invoke"):
+        try:
+            button.invoke()
+            time.sleep(0.25)
+            return
+        except Exception as exc:
+            raise AssertionError("Background UIA invoke failed; no foreground fallback") from exc
+    raise AssertionError("Control has no background invoke action")
+
+
+def modal(pid, phrase, timeout=12):
+    end = time.monotonic() + timeout
+    while time.monotonic() < end:
+        for item in Desktop(backend="win32").windows(process=pid, visible_only=True):
+            if phrase in item.window_text():
+                return Desktop(backend="uia").window(handle=item.handle)
+        time.sleep(0.2)
+    raise AssertionError(f"Dialog containing {phrase!r} not visible for process {pid}")
+
+
+def clean_capture(window):
+    """Capture the complete real window after dismissing taskbar hover UI."""
+    import ctypes
+
+    import win32con
+    import win32gui
+    import win32process
+    hwnd = window.handle
+    pid = win32process.GetWindowThreadProcessId(hwnd)[1]
+    rect = window.rectangle()
+    # Raise only this application's capture target; restore its z-order mode.
+    was_topmost = bool(win32gui.GetWindowLong(hwnd, win32con.GWL_EXSTYLE) & win32con.WS_EX_TOPMOST)
+    from ctypes import wintypes
+    area = wintypes.RECT()
+    assert ctypes.windll.user32.SystemParametersInfoW(48, 0, ctypes.byref(area), 0)
+    work = (area.left, area.top, area.right, area.bottom)
+    width, height = rect.width(), rect.height()
+    assert width <= work[2] - work[0] and height <= work[3] - work[1]
+    left = max(work[0], min(rect.left, work[2] - width))
+    top = max(work[1], min(rect.top, work[3] - height))
+    try:
+        win32gui.SetWindowPos(hwnd, win32con.HWND_TOPMOST, left, top, width, height, win32con.SWP_NOACTIVATE)
+        assert ctypes.windll.user32.SetCursorPos(left + 24, top + 55)
+        time.sleep(2)
+        for x in (left + 10, left + width // 2, left + width - 10):
+            for y in (top + 10, top + height // 2, top + height - 10):
+                owner = win32gui.WindowFromPoint((x, y))
+                assert win32process.GetWindowThreadProcessId(owner)[1] == pid, 'Capture target occluded'
+        return window.capture_as_image()
+    finally:
+        if not was_topmost:
+            win32gui.SetWindowPos(hwnd, win32con.HWND_NOTOPMOST, 0, 0, 0, 0,
+                                  win32con.SWP_NOMOVE | win32con.SWP_NOSIZE | win32con.SWP_NOACTIVATE)
+
+
+def verify(window, proc, scratch):
+    for name, value in (("lineEdit_6", "39.9"), ("lineEdit_7", "116.4"),
+                        ("lineEdit_8", "50")):
+        control(window, name, "Edit").set_edit_text(value)
+    click(control(window, "pushButton", "Button"))
+    result = [float(control(window, n, "Edit").window_text()) for n in
+              ("lineEdit_12", "lineEdit_13", "lineEdit_14")]
+    expected = [-2178657.0827, 4388876.2336, 4069505.7480]
+    assert all(math.isclose(x, y, abs_tol=0.05) for x, y in zip(result, expected)), result
+    print("EXE_SINGLE_ECEF_PASS", result, flush=True)
+
+    click(control(window, "targetCrs", "Button"))
+    picker = modal(proc.pid, "坐标参考系")
+    print("CRS_MODAL_TITLE", picker.window_text(), flush=True)
+    print("CRS_CONTROL_TYPES", [
+        (c.element_info.control_type, c.window_text()[:40], c.element_info.automation_id)
+        for c in picker.descendants() if c.element_info.control_type in ("Edit", "Button")
+    ], flush=True)
+    search = picker.descendants(control_type="Edit")
+    assert search, "No CRS search edit field"
+    search[0].set_edit_text("32650")
+    time.sleep(1.2)
+    rows = picker.descendants(control_type="ListItem")
+    print("CRS_MATCHES", [row.window_text() for row in rows[:8]], flush=True)
+    desired = next((item for item in rows if "32650" in item.window_text()), None)
+    if desired:
+        print("CRS_SELECTED_BEFORE", desired.is_selected(), flush=True)
+        desired.select()
+        print("CRS_SELECTED_AFTER", desired.is_selected(), flush=True)
+    match = next((c for c in picker.descendants(control_type="Button")
+                  if "使用此 CRS" in c.window_text()), None)
+    assert match, "CRS selection button not found"
+    evidence = ROOT / 'build' / 'qa-evidence'
+    evidence.mkdir(parents=True, exist_ok=True)
+    clean_capture(picker).save(evidence / 'crs-zh-light.png')
+    click(match)
+    time.sleep(0.8)
+    print("CRS_WINDOWS_AFTER_ACCEPT", [
+        (item.window_text(), item.is_visible())
+        for item in Desktop(backend="win32").windows(process=proc.pid, visible_only=False)
+        if "坐标参考系" in item.window_text() or item.window_text() == "CoordMaster"
+    ], flush=True)
+    target_text = control(window, "targetCrs", "Button").window_text()
+    print("CRS_PICKED_TARGET", target_text, flush=True)
+    assert "32650" in target_text, "CRS selection was not applied"
+    click(control(window, "pushButton", "Button"))
+    projected = [float(control(window, n, "Edit").window_text()) for n in
+                 ("lineEdit_18", "lineEdit_19")]
+    assert all(math.isclose(actual, expected, rel_tol=0, abs_tol=0.05)
+               for actual, expected in zip(projected, (448709.3802, 4416830.5622))), projected
+    print("EXE_CRS_SEARCH_AND_UTM_PASS", projected, flush=True)
+
+    input_path = Path(scratch) / "points.csv"
+    output_path = Path(scratch) / "output.csv"
+    input_path.write_text("id,lon,h,lat\nA,117,42,0\n", encoding="utf-8")
+    click(control(window, "batchNavigation", "Button"))
+    batch = modal(proc.pid, "批量 CSV")
+    print("BATCH_MODAL_TITLE", batch.window_text(), flush=True)
+    edits = batch.descendants(control_type="Edit")
+    assert len(edits) >= 2, "Expected input and output CSV paths"
+    edits[0].set_edit_text(str(input_path))
+    edits[1].set_edit_text(str(output_path))
+    time.sleep(0.4)
+    combos = batch.descendants(control_type="ComboBox")
+    print("BATCH_MAPPED_COLUMNS", [
+        {"name": c.window_text(), "selection": c.selected_text(),
+         "children": [child.window_text() for child in c.descendants()][:15]}
+        for c in combos
+    ], flush=True)
+    print("BATCH_TABLE", [
+        (table.window_text(), len(table.descendants())) for table in batch.descendants(control_type="Table")
+    ], flush=True)
+    assert len(combos) >= 3, "Expected three mapped coordinate columns"
+    run = next((c for c in batch.descendants(control_type="Button") if "开始转换" in c.window_text()), None)
+    assert run is not None, "Batch conversion action missing"
+    click(run)
+    msg = modal(proc.pid, "完成", timeout=20)
+    print("EXE_BATCH_DIALOG_DONE", msg.window_text(), flush=True)
+    confirm = next((c for c in msg.descendants(control_type="Button")
+                    if c.window_text() in ("OK", "确定", "关闭")), None)
+    if confirm is None:
+        buttons = msg.descendants(control_type="Button")
+        assert buttons, "Batch completed without an acknowledgement action"
+        confirm = buttons[-1]
+    click(confirm)
+    assert output_path.is_file(), "Converted CSV was not created"
+    with output_path.open(newline='', encoding='utf-8') as stream:
+        exported = list(csv.reader(stream))
+    assert exported[0] == ['id', 'lon', 'h', 'lat', 'result_E', 'result_N', 'result_h', 'conversion_status', 'conversion_error']
+    assert exported[1][:4] == ['A', '117', '42', '0']
+    assert exported[1][-2:] == ['ok', '']
+    evidence = ROOT / 'build' / 'qa-evidence'
+    evidence.mkdir(parents=True, exist_ok=True)
+    (evidence / 'standard-append.csv').write_bytes(output_path.read_bytes())
+    Desktop(backend='win32').window(handle=batch.handle).move_window(8, 8, 944, 1000)
+    clean_capture(batch).save(evidence / 'batch-append.png')
+    result = exported[1][4:7]
+    assert len(result) == 3 and all(
+        math.isclose(float(actual), expected, rel_tol=0, abs_tol=0.05)
+        for actual, expected in zip(result, (500000, 0, 42))
+    ), result
+    print("EXE_CSV_APPEND_ATTRIBUTES_PASS", exported, flush=True)
+    mode = control(batch, 'batchOutputMode', 'ComboBox')
+    mode.expand()
+    legacy_item = next(item for item in Desktop(backend='uia').windows(process=proc.pid)
+                       for item in item.descendants(control_type='ListItem')
+                       if '仅输出转换坐标' in item.window_text())
+    # Qt's UIA SelectionItem updates highlight, not QComboBox activation.
+    # Deliver mouse messages to this owned popup only, without global input.
+    import win32api
+    import win32con
+    import win32gui
+    import win32process
+    rect = legacy_item.rectangle()
+    point = (rect.left + rect.width() // 2, rect.top + rect.height() // 2)
+    hwnd = win32gui.WindowFromPoint(point)
+    assert win32process.GetWindowThreadProcessId(hwnd)[1] == proc.pid
+    local = win32gui.ScreenToClient(hwnd, point)
+    position = win32api.MAKELONG(*local)
+    win32gui.SendMessage(hwnd, win32con.WM_LBUTTONDOWN, win32con.MK_LBUTTON, position)
+    win32gui.SendMessage(hwnd, win32con.WM_LBUTTONUP, 0, position)
+    time.sleep(0.2)
+    assert '仅输出转换坐标' in mode.selected_text(), mode.selected_text()
+    click(run)
+    done = modal(proc.pid, '完成', timeout=20)
+    click(done.descendants(control_type='Button')[-1])
+    assert output_path.read_text().strip() == '500000.000000,0.000000,42.000000'
+    print('EXE_LEGACY_THREE_COLUMNS_PASS', flush=True)
+    close = next(c for c in batch.descendants(control_type="Button") if c.window_text() == "关闭")
+    click(close)
+    control(window, "lineEdit_6", "Edit").set_edit_text("40")
+    assert not control(window, "lineEdit_18", "Edit").window_text()
+    assert not control(window, "copyResult", "Button").is_enabled()
+    print("EXE_STALE_RESULT_PASS", flush=True)
+    click(control(window, "settingsNavigation", "Button"))
+    settings = modal(proc.pid, "设置")
+    choices = settings.descendants(control_type="ComboBox")
+    assert len(choices) == 2
+    clean_capture(settings).save(evidence / 'settings-zh-light.png')
+    choices[0].expand()
+    english_item = next(item for popup in Desktop(backend='uia').windows(process=proc.pid)
+                        for item in popup.descendants(control_type='ListItem')
+                        if item.window_text() == 'English')
+    rect = english_item.rectangle()
+    point = (rect.left + rect.width() // 2, rect.top + rect.height() // 2)
+    hwnd = win32gui.WindowFromPoint(point)
+    assert win32process.GetWindowThreadProcessId(hwnd)[1] == proc.pid
+    position = win32api.MAKELONG(*win32gui.ScreenToClient(hwnd, point))
+    win32gui.SendMessage(hwnd, win32con.WM_LBUTTONDOWN, win32con.MK_LBUTTON, position)
+    win32gui.SendMessage(hwnd, win32con.WM_LBUTTONUP, 0, position)
+    deadline = time.monotonic() + 5
+    while settings.window_text() != "Settings" and time.monotonic() < deadline:
+        time.sleep(0.1)
+    assert settings.window_text() == "Settings"
+    for theme in ("Light", "System", "Dark"):
+        choices[1].select(theme)
+        assert choices[1].selected_text() == theme
+    print("EXE_LANGUAGE_THEME_SWITCH_PASS", flush=True)
+    evidence = ROOT / "build" / "qa-evidence"
+    evidence.mkdir(parents=True, exist_ok=True)
+    for label, target in (("settings-en", settings),):
+        path = evidence / (label + ".png")
+        image = clean_capture(target)
+        image.save(path)
+        print("SCREENSHOT", str(path), image.size, "captured; visual review pending", flush=True)
+    for caption, phrase in (("Datum transformation parameters…", "Manual Helmert"),
+                            ("Projection parameters…", "Projection")):
+        click(next(c for c in settings.descendants(control_type="Button") if c.window_text() == caption))
+        professional = modal(proc.pid, phrase)
+        print("EXE_PROFESSIONAL_TITLE", professional.window_text(), flush=True)
+        path = evidence / (phrase.lower() + "-en.png")
+        image = clean_capture(professional)
+        image.save(path)
+        print("SCREENSHOT", str(path), image.size, "captured; visual review pending", flush=True)
+        if phrase == "Projection":
+            control(professional, 'projectionType', 'ComboBox').select('UTM')
+            zone = control(professional, 'projectionZone')
+            edits = zone.descendants(control_type='Edit')
+            if edits:
+                edits[0].set_edit_text('50')
+            else:
+                zone.iface_value.SetValue('50')
+            click(next(c for c in professional.descendants(control_type='Button') if 'preview' in c.window_text().casefold()))
+            clean_capture(professional).save(evidence / 'projection-preview.png')
+            click(control(professional, 'applyProjection', 'Button'))
+            print('EXE_PROJECTION_TARGET_APPLY_PASS', flush=True)
+            continue
+        cancel = next((c for c in professional.descendants(control_type="Button")
+                       if "Cancel" in c.window_text()), None)
+        if cancel is not None:
+            click(cancel)
+        elif phrase == "Projection":
+            # The legacy projection editor has immediate Save buttons, not an
+            # accept/cancel button box. Native close leaves unsaved values alone.
+            professional.close()
+        else:
+            raise AssertionError("Missing English Cancel in datum dialog")
+    click(next(c for c in settings.descendants(control_type="Button") if c.window_text() == "Close"))
+    # Exercise the advanced operation through the normal Settings entry.
+    click(control(window, "settingsNavigation", "Button"))
+    settings = modal(proc.pid, "Settings")
+    click(next(c for c in settings.descendants(control_type="Button")
+               if c.window_text() == "Datum transformation parameters…"))
+    manual = modal(proc.pid, "Manual Helmert")
+    control(manual, "enableManualHelmert", "CheckBox").toggle()
+    for key, value in (("dx", "1"), ("dy", "2"), ("dz", "3")):
+        field = control(manual, "manual_" + key)
+        edits = field.descendants(control_type="Edit")
+        if edits:
+            edits[0].set_edit_text(value)
+        else:
+            field.iface_value.SetValue(value)
+    clean_capture(manual).save(evidence / "manual-helmert-enabled.png")
+    click(control(manual, "applyManual", "Button"))
+    click(next(c for c in settings.descendants(control_type="Button") if c.window_text() == "Close"))
+    for name, value in (("lineEdit_6", "0"), ("lineEdit_7", "117"), ("lineEdit_8", "42")):
+        control(window, name, "Edit").set_edit_text(value)
+    click(control(window, "pushButton", "Button"))
+    from pyproj import Transformer
+    cartesian = Transformer.from_crs(4979, 4978, always_xy=True).transform(117, 0, 42)
+    shifted = tuple(v + delta for v, delta in zip(cartesian, (1, 2, 3)))
+    expected = Transformer.from_crs(4978, 32650, always_xy=True).transform(*shifted)
+    actual = [float(control(window, name, "Edit").window_text())
+              for name in ("lineEdit_18", "lineEdit_19", "projectedHeight")]
+    assert all(abs(a - b) < .001 for a, b in zip(actual, expected)), (actual, expected)
+    clean_capture(window).save(evidence / "manual-single-result.png")
+    print("EXE_MANUAL_SINGLE_PASS", actual, flush=True)
+    click(control(window, "targetCrs", "Button"))
+    picker = modal(proc.pid, "coordinate")
+    print("EXE_EN_CRS_TITLE", picker.window_text(), flush=True)
+    toggle = control(picker, 'crsDefinitionToggle')
+    assert toggle.window_text() == 'Show full CRS definition'
+    assert not any(c.is_visible() for c in picker.descendants()
+                   if 'QPlainTextEdit' in c.element_info.automation_id)
+    tag = round(float(os.environ.get('QT_SCALE_FACTOR', '1')) * 100)
+    clean_capture(picker).save(evidence / f'crs-initial-collapsed-{tag}.png')
+    print('EXE_CRS_INITIALLY_COLLAPSED_PASS', flush=True)
+    click(next(c for c in picker.descendants(control_type="Button") if c.window_text() == "Cancel"))
+    click(control(window, "batchNavigation", "Button"))
+    batch = modal(proc.pid, "CSV")
+    assert "Batch" in batch.window_text()
+    print("EXE_EN_BATCH_TITLE", batch.window_text(), flush=True)
+    edits = batch.descendants(control_type="Edit")
+    manual_output = Path(scratch) / 'manual.csv'
+    edits[0].set_edit_text(str(input_path))
+    edits[1].set_edit_text(str(manual_output))
+    click(next(c for c in batch.descendants(control_type="Button") if 'Convert' in c.window_text()))
+    done = modal(proc.pid, 'Complete', timeout=20)
+    click(done.descendants(control_type='Button')[-1])
+    with manual_output.open(newline='', encoding='utf-8') as stream:
+        manual_rows = list(csv.reader(stream))
+    assert manual_rows[1][:4] == ['A', '117', '42', '0']
+    assert manual_rows[1][-2:] == ['ok', '']
+    csv_values = list(map(float, manual_rows[1][4:7]))
+    (evidence / 'manual-append.csv').write_bytes(manual_output.read_bytes())
+    assert all(abs(a - b) < .001 for a, b in zip(csv_values, expected)), csv_values
+    Desktop(backend='win32').window(handle=batch.handle).move_window(8, 8, 944, 1000)
+    clean_capture(batch).save(evidence / 'manual-csv-result.png')
+    print('EXE_MANUAL_CSV_PASS', csv_values, flush=True)
+    click(next(c for c in batch.descendants(control_type="Button") if c.window_text() == "Close"))
+    import ctypes
+    from ctypes import wintypes
+
+    ctypes.windll.user32.SetWindowPos.argtypes = (
+        wintypes.HWND, wintypes.HWND, ctypes.c_int, ctypes.c_int,
+        ctypes.c_int, ctypes.c_int, wintypes.UINT,
+    )
+    ctypes.windll.user32.SetWindowPos.restype = wintypes.BOOL
+    hwnd = window.handle
+    class MonitorInfo(ctypes.Structure):
+        _fields_ = [('size', wintypes.DWORD), ('monitor', wintypes.RECT),
+                    ('work', wintypes.RECT), ('flags', wintypes.DWORD)]
+
+    user32 = ctypes.windll.user32
+    user32.MonitorFromWindow.argtypes = (wintypes.HWND, wintypes.DWORD)
+    user32.MonitorFromWindow.restype = wintypes.HANDLE
+    user32.GetMonitorInfoW.argtypes = (wintypes.HANDLE, ctypes.POINTER(MonitorInfo))
+    info = MonitorInfo()
+    info.size = ctypes.sizeof(info)
+    assert user32.GetMonitorInfoW(user32.MonitorFromWindow(hwnd, 2), ctypes.byref(info))
+    work = info.work
+    print('MONITOR_WORK_AREA', work.left, work.top, work.right, work.bottom, flush=True)
+
+    def fit_window(width, height):
+        # Win32/UIA coordinates are physical pixels in this DPI-aware verifier.
+        width = min(width, work.right - work.left - 16)
+        height = min(height, work.bottom - work.top - 16)
+        assert user32.SetWindowPos(hwnd, 0, work.left + 8, work.top + 8,
+                                  width, height, 0x0014)
+
+    def assert_screen_actions():
+        for name in ('pushButton', 'copyResult', 'settingsNavigation'):
+            button = control(window, name, 'Button')
+            rect = button.rectangle()
+            bounds = window.rectangle()
+            assert button.is_visible() and bounds.left <= rect.left < rect.right <= bounds.right, name
+            assert bounds.top <= rect.top < rect.bottom <= bounds.bottom, name
+            assert work.left <= rect.left < rect.right <= work.right, (name, rect)
+            assert work.top <= rect.top < rect.bottom <= work.bottom, (name, rect)
+        click(control(window, 'pushButton', 'Button'))
+        assert control(window, 'copyResult', 'Button').is_enabled()
+
+    # Resize only our isolated verification window; preserve focus and z-order.
+    fit_window(640, 900)
+    time.sleep(0.4)
+    bounds = window.rectangle()
+    for name in ("pushButton", "copyResult", "settingsNavigation"):
+        button = control(window, name, "Button")
+        rect = button.rectangle()
+        assert button.is_visible() and bounds.left <= rect.left < rect.right <= bounds.right, name
+        assert bounds.top <= rect.top < rect.bottom <= bounds.bottom, name
+    scale = float(os.environ.get('QT_SCALE_FACTOR', '1'))
+    tag = round(scale * 100)
+    path = evidence / f"main-narrow-{tag}.png"
+    image = clean_capture(window)
+    image.save(path)
+    print("SCREENSHOT", str(path), image.size, "captured; visual review pending", flush=True)
+    print("EXE_NARROW_ACTION_BOUNDS_PASS", bounds, flush=True)
+    assert not any(w.window_text() == 'Settings' and w.is_visible()
+                   for w in Desktop(backend='uia').windows(process=proc.pid))
+    for label, width in (('narrow', 600), ('wide', 1100)):
+        fit_window(round(width * scale), round(900 * scale))
+        time.sleep(0.6)
+        assert_screen_actions()
+        print('EXE_SCREEN_WORK_AREA_ACTIONS_PASS', label, tag, window.rectangle(), flush=True)
+        for name in ('workspaceTitle', 'manualOperationStatus'):
+            item = control(window, name, 'Text')
+            rect = item.rectangle()
+            assert item.is_visible() and rect.width() > 100 * scale, name
+            assert rect.height() < 65 * scale, (name, rect)
+        clean_capture(window).save(evidence / f'main-{label}-{tag}.png')
+        print('EXE_READABLE_HEADER_BADGE_PASS', label, tag, flush=True)
+
+
+def main():
+    if sys.platform != "win32":
+        raise RuntimeError("Only supported on Windows")
+    if not ARCHIVE.is_file():
+        raise FileNotFoundError(ARCHIVE)
+    with tempfile.TemporaryDirectory(prefix="coordmaster-exe-verify-") as scratch:
+        isolated = Path(scratch)
+        with zipfile.ZipFile(ARCHIVE) as archive:
+            archive.extractall(isolated / "extracted")
+        exe = isolated / "extracted" / "CoordMaster" / "CoordMaster.exe"
+        if not exe.is_file():
+            raise AssertionError(f"Portable ZIP missing CoordMaster.exe: {exe}")
+        print("ZIP_EXTRACT_PASS", ARCHIVE.stat().st_size, flush=True)
+        env = os.environ.copy()
+        env["COORDMASTER_CONFIG_DIR"] = str(isolated / "preferences")
+        proc = subprocess.Popen([str(exe)], cwd=scratch, env=env)
+        try:
+            window = Desktop(backend="uia").window(title="CoordMaster", process=proc.pid)
+            window.wait("visible", timeout=30)
+            print("EXE_BOOT_PASS", proc.pid, flush=True)
+            verify(window, proc, scratch)
+        finally:
+            if proc.poll() is None:
+                try:
+                    window.close()
+                    proc.wait(timeout=8)
+                except Exception:
+                    proc.terminate()
+                    proc.wait(timeout=8)
+            print("EXE_SHUTDOWN", proc.returncode, flush=True)
+
+
+if __name__ == "__main__":
+    main()

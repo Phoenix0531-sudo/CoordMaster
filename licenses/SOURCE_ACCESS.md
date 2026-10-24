@@ -22,7 +22,7 @@ after every rebuild.
 | PROJ native library | Runtime reports PROJ `9.8.1`; `proj_9-*.dll` (two identical copies) | Official PROJ 9.8.1 source archive below |
 | Python runtime and standard extensions | Python `3.13.13`; `python313.dll`, `python3.dll`, standard-library `.pyd` files; byte-for-byte match of packaged `python313.dll` against the uv-managed CPython installation | CPython 3.13.13 source **plus the build recipe and patches** for Astral `python-build-standalone` build `20260510`; bundled `Python-LICENSE.txt` |
 | PyInstaller bootloader inside `CoordMaster.exe` | `build/pyinstaller/CoordMaster/EXE-00.toc` identifies the `runw.exe` bootloader in the cached **PyInstaller 6.22.3** installation; built EXE and archived EXE match | PyInstaller source tag `v6.22.3` and its bootloader distribution exception; reproduce against recorded bootloader before public release |
-| Other non-Qt native DLLs | OpenSSL, curl, libffi, liblzma, JPEG, TIFF, SQLite, zlib, Mesa software renderer and Microsoft runtime DLLs are present | Exact vendor versions, build/patch provenance and relevant notices **still require verification** |
+| Other non-Qt native DLLs | OpenSSL, curl, libffi, liblzma, JPEG, TIFF, SQLite, zlib, Mesa software renderer and Microsoft runtime DLLs are present | PE-observed versions above; official upstream license texts staged in `licenses/native-deps/` (see the table below); binary build/patch provenance **still requires verification** |
 
 ### Additional local binary provenance (not an upstream source audit)
 
@@ -123,6 +123,44 @@ prove the archived DLLs were built without additional patches or modified
 linkage. A source review must reconcile the exact compiled binaries, their
 build flags and any modifications; consult the upstream wheel's notices.
 
+### Official license texts staged in `licenses/native-deps/`
+
+Retrieved verbatim from the matching official upstream release tags where a
+version is pinned; local SHA-256 recorded per file. Files without a pinned
+version are current upstream project texts and must not be read as proof of
+the exact bundled revision. The staged texts ship as `licenses/native-deps/`
+from the next build; the existing candidate ZIPs predate them.
+
+| Component (PE-observed version) | License | Staged file | Upstream original | SHA-256 |
+| --- | --- | --- | --- | --- |
+| OpenSSL `3.5.7` | Apache-2.0 | `openssl-3.5.7-LICENSE.txt` | `raw.githubusercontent.com/openssl/openssl/openssl-3.5.7/LICENSE.txt` | `7d5450cb2d142651b8afa315b5f238efc805dad827d91ba367d8516bc9d49e7a` |
+| curl `8.19.0` | curl license | `libcurl-8.19.0-COPYING.txt` | `raw.githubusercontent.com/curl/curl/curl-8_19_0/COPYING` | `82f2f4427d6545ee5aaac4f0b80428da6cc8ba41c2cf5da3a03680ec327b9681` |
+| libtiff `4.7.1` | libtiff license | `libtiff-4.7.1-LICENSE.md` | `gitlab.com/libtiff/libtiff/-/raw/v4.7.1/LICENSE.md` | `0e27c2382d7b8147972bbb746e04059a1152c8d0fda9d03ef1399d1a433c4ade` |
+| zlib `1.3.1` | zlib license | `zlib-1.3.1-LICENSE.txt` | `raw.githubusercontent.com/madler/zlib/v1.3.1/LICENSE` | `845efc77857d485d91fb3e0b884aaa929368c717ae8186b66fe1ed2495753243` |
+| liblzma `5.8.3` | 0BSD | `liblzma-5.8.3-COPYING.0BSD.txt` | `raw.githubusercontent.com/tukaani-project/xz/v5.8.3/COPYING.0BSD` | `0b01625d853911cd0e2e088dcfb743261034a091bb379246cb25a14cc4c74bf1` |
+| libjpeg-turbo (release **not pinned**; PE shows ABI `62,4,0,0`) | IJG/BSD-3-Clause/zlib per upstream | `libjpeg-turbo-LICENSE.md` | `raw.githubusercontent.com/libjpeg-turbo/libjpeg-turbo/main/LICENSE.md` | `ba6bceebcba0fdd35488477c2cca8c4632ce82c74dbfbc87d886ce6fc4433579` |
+| libffi (release **not pinned**; DLL from the managed CPython build) | MIT | `libffi-LICENSE.txt` | `raw.githubusercontent.com/libffi/libffi/master/LICENSE` | `17b64dc60f3b6897a60f971e288b973f655c2edcdf08b25f3c3dd5549857881c` |
+| Mesa software renderer `opengl32sw.dll` (build version **not pinned**) | MIT (core Mesa) | `mesa-llvmpipe-LICENSE.rst` | `gitlab.freedesktop.org/mesa/mesa/-/raw/main/docs/license.rst` | `0d1a0472ecc81830e75c20d59b0ea02841e3db21255e0ebad97ab682c54d6615` |
+
+Recorded facts that need no staged text:
+
+- **SQLite `3.53.0`** is public domain; no license text is required
+  (`https://sqlite.org/copyright.html`).
+- **Microsoft Visual C++ runtime** (`msvcp140`/`vcruntime140` families,
+  14.44/14.51 series observed) is a proprietary Microsoft component with no
+corresponding-source obligation. Redistribution of the runtime binaries with
+an application is permitted for licensed Visual Studio users under the
+Microsoft Software License Terms, "Distributable Code" section and its REDIST
+list: `https://learn.microsoft.com/en-us/cpp/windows/redistributing-visual-cpp-files`.
+The build machine's Visual Studio licensing must be confirmed by the
+distributor.
+- **PyInstaller bootloader 6.22.3**: the official `COPYING.txt`
+(GPL-2.0-or-later with bootloader exception) is staged verbatim at
+`licenses/pyinstaller-bootloader/COPYING.txt`, SHA-256
+`0598064c7d2718e38d7914a7d08343b2fa008e3bea9ebba2aa7a6ffa5900dd64`,
+and ships as `licenses/PyInstaller-Bootloader-COPYING.txt` from the next
+build.
+
 ## Retrieving and verifying sources
 
 Download only the source archive(s) relevant to the actual binary under
@@ -137,8 +175,10 @@ Before public redistribution, determine and implement a compliant
 corresponding-source delivery route (including any required build and
 installation information) or an actual enforceable written offer; merely
 listing these URLs is insufficient. Validate that users can replace compatible
-LGPL libraries and run the modified application. Complete the licenses for
-all actually bundled third-party native binaries. PyInstaller's output
-exception is a distinct case and does not license the bundled dependencies.
-Until those checks are documented and the real Windows GUI is accepted,
-**public release: BLOCKED**.
+LGPL libraries and run the modified application. Official license texts for
+the bundled native binaries are staged in `licenses/native-deps/`; the
+remaining license work is reconciling each vendored binary's exact build
+provenance (especially the unpinned libjpeg-turbo, libffi and Mesa
+revisions). PyInstaller's output exception is a distinct case and does not
+license the bundled dependencies. Until those checks are documented and the
+real Windows GUI is accepted, **public release: BLOCKED**.

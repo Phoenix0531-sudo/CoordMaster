@@ -40,6 +40,13 @@ License material shipped in licenses/:
   archives and checksums, and explicitly lists unresolved build provenance.
   Python-LICENSE.txt and distribution license directories are copied verbatim
   from the installed runtime/wheels. LGPL-3.0.txt and GPL-3.0.txt are GNU texts.
+  native-deps/ holds upstream license texts copied verbatim from the matching
+  official release tags for libraries vendored inside the pyproj wheel
+  (OpenSSL, curl, libtiff, zlib, liblzma), plus project texts for the
+  version-unresolved components (libjpeg-turbo, libffi, Mesa); their upstream
+  URLs and SHA-256 digests are recorded in SOURCE_ACCESS.md. SQLite is public
+  domain. PyInstaller-Bootloader-COPYING.txt is the bootloader exception notice
+  (retained for transparency; see the PyInstaller entry above).
   qt-attributions/ preserves upstream Qt third-party attribution HTML pages;
   the collection can include platform-specific components not used on Windows.
   A commercial-license text included by a wheel is not a commercial license
@@ -76,8 +83,12 @@ Redistribution review still required:
   absence of upstream wheel patches, or fulfill a written source offer. Public
   redistribution remains blocked pending that review and implementation.
   Bundled native dependencies also include OpenSSL, curl, TIFF, JPEG, SQLite,
-  zlib, liblzma, libffi, Mesa and Microsoft runtime libraries. Their exact build
-  provenance and complete corresponding notices must be reconciled before
+  zlib, liblzma, libffi, Mesa and Microsoft runtime libraries. Their upstream
+  license texts are staged in licenses/native-deps/ (SQLite is public domain;
+  the Microsoft runtime is redistributed under the Visual Studio Microsoft
+  Software License Terms "Distributable Code" terms). The exact binary build
+  provenance of the wheel's vendored libraries — especially the unpinned
+  libjpeg-turbo, libffi and Mesa revisions — must still be reconciled before
   public redistribution. This notice is not a legal compliance certification.
 
 Official guidance:

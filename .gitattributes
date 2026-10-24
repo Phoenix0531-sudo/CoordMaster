@@ -1,0 +1,3 @@
+# Preserve upstream license originals byte-for-byte across Windows checkouts.
+licenses/native-deps/** -text
+licenses/pyinstaller-bootloader/COPYING.txt -text

@@ -39,6 +39,20 @@ def collect(destination):
     if not source_access.is_file():
         raise RuntimeError('Missing bundled source-access instructions')
     shutil.copyfile(source_access, destination / 'SOURCE_ACCESS.md')
+    bootloader = source / 'pyinstaller-bootloader' / 'COPYING.txt'
+    if not bootloader.is_file():
+        raise RuntimeError('Missing PyInstaller bootloader license: ' + str(bootloader))
+    text = bootloader.read_text(encoding='utf-8')
+    if 'Bootloader Exception' not in text or 'GNU General Public License' not in text:
+        raise RuntimeError('Incomplete PyInstaller bootloader license')
+    shutil.copyfile(bootloader, destination / 'PyInstaller-Bootloader-COPYING.txt')
+    native_deps = source / 'native-deps'
+    if not native_deps.is_dir():
+        raise RuntimeError('Missing native dependency license texts: ' + str(native_deps))
+    for item in sorted(native_deps.glob('*')):
+        if not item.is_file() or item.stat().st_size < 200:
+            raise RuntimeError('Incomplete native dependency text: ' + item.name)
+    shutil.copytree(native_deps, destination / 'native-deps', dirs_exist_ok=True)
     (destination / 'versions.json').write_text(json.dumps(versions, indent=2), encoding='utf-8')
     runtime = destination.parent / '_internal'
     if runtime.is_dir():

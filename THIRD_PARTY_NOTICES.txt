@@ -42,16 +42,24 @@ License material shipped in licenses/:
   from the installed runtime/wheels. LGPL-3.0.txt and GPL-3.0.txt are GNU texts.
   native-deps/ holds upstream license texts copied verbatim from the matching
   official release tags for bundled native libraries: OpenSSL from the
-  managed Python runtime, and curl, libtiff, zlib, liblzma from the pyproj
-  wheel; plus project texts for the
-  version-unresolved components (libjpeg-turbo, libffi, Mesa); their upstream
-  URLs and SHA-256 digests are recorded in SOURCE_ACCESS.md. SQLite is public
+  managed Python runtime, curl, libtiff, zlib, liblzma and libjpeg-turbo
+  3.1.4.1 from the pyproj wheel, and libffi 3.4.6 from the managed Python
+  build; plus a generic project text for Mesa, whose software-renderer build
+  provenance remains unresolved. Their upstream source URLs and license-file
+  SHA-256 digests are recorded in SOURCE_ACCESS.md. SQLite is public
   domain. PyInstaller-Bootloader-COPYING.txt is the bootloader exception notice
   (retained for transparency; see the PyInstaller entry above).
   qt-attributions/ preserves upstream Qt third-party attribution HTML pages;
   the collection can include platform-specific components not used on Windows.
   A commercial-license text included by a wheel is not a commercial license
   grant to CoordMaster or its recipients.
+
+Separate corresponding-source preparation (not bundled in this ZIP):
+  The distributor has locally mirrored and SHA-256 verified the official
+  6.12.0 Qt and PySide/Shiboken source archives in a separate folder, using
+  scripts/prepare_lgpl_source_bundle.ps1. Neither the portable ZIP nor this
+  notice constitutes a public corresponding-source offer. No public download
+  location has yet been approved or activated.
 
 LGPL user rights and replacement:
   This portable onedir build dynamically loads Qt/PySide/Shiboken libraries.
@@ -80,7 +88,7 @@ Redistribution review still required:
   must retain/provide the matching source and build information as required.
   The generic upstream links above are not a distributor's written source
   offer. SOURCE_ACCESS.md provides a versioned retrieval and review procedure,
-  but does not itself supply the retained corresponding source, establish
+  but does not itself supply the locally retained source files, establish
   absence of upstream wheel patches, or fulfill a written source offer. Public
   redistribution remains blocked pending that review and implementation.
   Bundled native dependencies also include OpenSSL, curl, TIFF, JPEG, SQLite,
@@ -88,8 +96,8 @@ Redistribution review still required:
   license texts are staged in licenses/native-deps/ (SQLite is public domain;
   the Microsoft runtime is redistributed under the Visual Studio Microsoft
   Software License Terms "Distributable Code" terms). The exact binary build
-  provenance of the wheel's vendored libraries — especially the unpinned
-  libjpeg-turbo, libffi and Mesa revisions — must still be reconciled before
+  provenance of the wheel's vendored libraries — especially wheel/vcpkg
+  build variations and the Mesa/LLVM software renderer — must still be reconciled before
   public redistribution. This notice is not a legal compliance certification.
 
 Official guidance:

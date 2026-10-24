@@ -23,7 +23,7 @@ every rebuild, including the DLL origin checks below.
 | PROJ native library | Runtime reports PROJ `9.8.1`; `proj_9-*.dll` (two identical copies) | Official PROJ 9.8.1 source archive below |
 | Python runtime and standard extensions | Python `3.13.13`; `python313.dll`, `python3.dll`, standard-library `.pyd` files; byte-for-byte match of packaged `python313.dll` against the uv-managed CPython installation | CPython 3.13.13 source **plus the build recipe and patches** for Astral `python-build-standalone` build `20260510`; bundled `Python-LICENSE.txt` |
 | PyInstaller bootloader inside `CoordMaster.exe` | `build/pyinstaller/CoordMaster/EXE-00.toc` identifies the `runw.exe` bootloader in the cached **PyInstaller 6.22.3** installation; built EXE and archived EXE match | PyInstaller source tag `v6.22.3` and its bootloader distribution exception; reproduce against recorded bootloader before public release |
-| Other non-Qt native DLLs | OpenSSL, curl, libffi, liblzma, JPEG, TIFF, SQLite, zlib, Mesa software renderer and Microsoft runtime DLLs are present | OpenSSL DLLs are pinned to the managed CPython distribution in the v0.5.0 build script; license texts staged in `licenses/native-deps/`; other binary build/patch provenance **still requires verification** |
+| Other non-Qt native DLLs | OpenSSL, curl, libffi, liblzma, JPEG, TIFF, SQLite, zlib, Mesa software renderer and Microsoft runtime DLLs are present | OpenSSL DLLs are pinned to the managed CPython distribution; tagged libffi and libjpeg-turbo sources are identified below; wheel-specific build flags/patches and Mesa's exact build provenance still require verification |
 
 ### Additional local binary provenance (not an upstream source audit)
 
@@ -37,11 +37,20 @@ distribution's build settings, patches or native dependencies.
 The packaged `_internal/libffi-8.dll` also matches that managed Python
 installation's `DLLs/libffi-8.dll` byte-for-byte (SHA-256
 `fa39a2083b10d3742c545eaeb1d84c85351d90a5de8aec552cc80c1be8879914`).
+The corresponding Astral `python-build-standalone` build recipe (tag `20260510`)
+pins **libffi 3.4.6**. This identifies the source version and distributing
+Python build recipe; it does not establish whether that build applies patches.
+The pyproj wheel's `DELVEWHEEL` record identifies a `vcpkg` x64-windows
+repair environment. The packaged `jpeg62-*.dll` reports PE **ProductVersion
+3.1.4.1** and ProductName **libjpeg-turbo**; its `62,4,0,0` FileVersion is
+an ABI marker, not a source release number.
 The packaged `_internal/PySide6/opengl32sw.dll` matches the installed
 PySide6-Essentials wheel copy byte-for-byte (SHA-256
 `18aedc7a4b610f53bcc7b7a5c5ed9293c7e86f030e3273ad54ed3bb1ebd36702`).
-Thus these two DLLs have identified distribution owners, but their precise
-upstream third-party license/patch notices still need confirmation.
+Embedded strings in this Qt-provided software renderer identify **Mesa 11.2.2**;
+the official Qt software-rendering reference also describes that version with
+LLVM 3.6.2. The binary's complete compile flags, patches, LLVM linkage and
+the exact source-to-binary provenance are **not** independently verified.
 
 The v0.5.0 packaging check also pins both OpenSSL DLLs to the **same managed
 CPython 3.13.13 distribution**, rather than accepting a same-named DLL from
@@ -75,7 +84,9 @@ Windows PE version resources in the **v0.5.0 candidate build** report:
 | SQLite `sqlite3` | `3.53.0` |
 | TIFF `tiff` | `4.7.1` |
 | zlib `zlib1` | `1.3.1` |
-| JPEG `jpeg62` | `62,4,0,0` (ABI/file version, **not** a verified libjpeg-turbo release) |
+| JPEG `jpeg62` | ProductVersion **libjpeg-turbo 3.1.4.1**; FileVersion `62,4,0,0` is the ABI marker |
+| libffi `libffi-8` | Upstream **3.4.6** pinned by the managed CPython build recipe; no useful PE version resource |
+| Qt software renderer `opengl32sw` | Embedded Mesa **11.2.2** strings; Qt upstream reference mentions LLVM 3.6.2; build-specific provenance pending |
 | MSVC runtime `msvcp140` | `14.51.36247.0`; other packaged runtime files report `14.44.35211.0` |
 
 Several files (including `libffi-8`, `proj_9` and `opengl32sw`) do not carry
@@ -123,6 +134,25 @@ upstream build recipe, exact third-party source revisions or patch status.
    not presented as a separate mandatory source bundle. The build allows
    `pyinstaller>=6.16,<7` rather than pinning a concrete version; the observed
    build's cache and build trace resolve that version **for this EXE only**.
+7. **libjpeg-turbo 3.1.4.1**: upstream release source
+   `https://github.com/libjpeg-turbo/libjpeg-turbo/releases/tag/3.1.4.1`;
+   bundled `jpeg62-*.dll` PE ProductVersion identifies this version and the
+   wheel `DELVEWHEEL` record identifies the packager's vcpkg environment.
+   Exact prebuilt-wheel vcpkg manifest, build flags and patches remain to be
+   reconciled with that release source.
+8. **libffi 3.4.6**: official source
+   `https://github.com/libffi/libffi/releases/download/v3.4.6/libffi-3.4.6.tar.gz`
+   — 1,391,684 bytes; SHA-256
+   `b0dea9df23c863a7a50e825440f3ebffabd65df1497108e5d437747843895a4e`.
+   This pin is in the official `python-build-standalone` tag `20260510`
+   `pythonbuild/downloads.py` source inventory, corresponding to the bundled
+   byte-identical managed-CPython DLL.
+9. **Mesa software renderer**: `opengl32sw.dll` contains `Mesa 11.2.2` build
+   strings. Upstream historical source archive candidate:
+   `https://archive.mesa3d.org/older-versions/11.x/11.2.2/mesa-11.2.2.tar.xz`.
+   The Qt project's own attribution pages are retained under
+   `licenses/qt-attributions/`. Do not treat the archive candidate as proof
+   that this wheel's renderer was compiled from unmodified sources.
 
 The `uv.lock` also records the exact Windows x64 wheel SHA-256 values:
 
@@ -156,8 +186,8 @@ texts does not resolve unknown binary build provenance or Qt source delivery.
 | libtiff `4.7.1` | libtiff license | `libtiff-4.7.1-LICENSE.md` | `gitlab.com/libtiff/libtiff/-/raw/v4.7.1/LICENSE.md` | `0e27c2382d7b8147972bbb746e04059a1152c8d0fda9d03ef1399d1a433c4ade` |
 | zlib `1.3.1` | zlib license | `zlib-1.3.1-LICENSE.txt` | `raw.githubusercontent.com/madler/zlib/v1.3.1/LICENSE` | `845efc77857d485d91fb3e0b884aaa929368c717ae8186b66fe1ed2495753243` |
 | liblzma `5.8.3` | 0BSD | `liblzma-5.8.3-COPYING.0BSD.txt` | `raw.githubusercontent.com/tukaani-project/xz/v5.8.3/COPYING.0BSD` | `0b01625d853911cd0e2e088dcfb743261034a091bb379246cb25a14cc4c74bf1` |
-| libjpeg-turbo (release **not pinned**; PE shows ABI `62,4,0,0`) | IJG/BSD-3-Clause/zlib per upstream | `libjpeg-turbo-LICENSE.md` | `raw.githubusercontent.com/libjpeg-turbo/libjpeg-turbo/main/LICENSE.md` | `ba6bceebcba0fdd35488477c2cca8c4632ce82c74dbfbc87d886ce6fc4433579` |
-| libffi (release **not pinned**; DLL from the managed CPython build) | MIT | `libffi-LICENSE.txt` | `raw.githubusercontent.com/libffi/libffi/master/LICENSE` | `17b64dc60f3b6897a60f971e288b973f655c2edcdf08b25f3c3dd5549857881c` |
+| libjpeg-turbo `3.1.4.1` | IJG/BSD-3-Clause/zlib per upstream | `libjpeg-turbo-3.1.4.1-LICENSE.md` | `raw.githubusercontent.com/libjpeg-turbo/libjpeg-turbo/3.1.4.1/LICENSE.md` | `e10114e6e40f3d0311c401ca25245ac5ef459a43c20f976fd63f03e816f5741f` |
+| libffi `3.4.6` | MIT | `libffi-3.4.6-LICENSE.txt` | `raw.githubusercontent.com/libffi/libffi/v3.4.6/LICENSE` | `67894089811f93fca47a76f85e017da6f8582d4ba0905963c6e0f1ad6df7a195` |
 | Mesa software renderer `opengl32sw.dll` (build version **not pinned**) | MIT (core Mesa) | `mesa-llvmpipe-LICENSE.rst` | `gitlab.freedesktop.org/mesa/mesa/-/raw/main/docs/license.rst` | `0d1a0472ecc81830e75c20d59b0ea02841e3db21255e0ebad97ab682c54d6615` |
 
 Recorded facts that need no staged text:
@@ -181,13 +211,20 @@ internal licensing-review RC2 ZIP. Earlier ZIPs predate that addition.
 
 ## Retrieving and verifying sources
 
-Download only the source archive(s) relevant to the actual binary under
-review, via the upstream URLs above. On Windows, run
-`Get-FileHash -Algorithm SHA256 <downloaded-archive>` and compare to the
-recorded SHA-256 before unpacking. Keep a copy accessible to the distributor
-along with its version, checksum and build/patch provenance. The 423 MiB Qt
-source archive is deliberately **not duplicated inside the small portable
-application ZIP**.
+The **separate** `scripts/prepare_lgpl_source_bundle.ps1` downloads and verifies
+the exact official Qt 6.12.0 and PySide/Shiboken 6.12.0 upstream source archives
+into `dist/source-offer-v0.5.0/`, generating a `SHA256SUMS.txt` manifest. Its
+`-VerifyOnly` mode re-hashes local copies without making network requests.
+The two source archives and their manifest were downloaded and verified on
+2026-10-24; their sizes and hashes match the two source records above. This is
+a local, **distributor-held upstream source mirror**, not an offered public
+download, and is **not** embedded in the portable application ZIP.
+
+For other components, retrieve the relevant upstream source from the versioned
+records above. On Windows, use `Get-FileHash -Algorithm SHA256 <archive>` and
+compare against the recorded checksum where available. Source mirroring and
+license file staging do not establish which downstream build flags, patches or
+other modifications were used to produce a prebuilt wheel.
 
 Before public redistribution, determine and implement a compliant
 corresponding-source delivery route (including any required build and
@@ -196,7 +233,8 @@ listing these URLs is insufficient. Validate that users can replace compatible
 LGPL libraries and run the modified application. Official license texts for
 the bundled native binaries are staged in `licenses/native-deps/`; the
 remaining license work is reconciling each vendored binary's exact build
-provenance (especially the unpinned libjpeg-turbo, libffi and Mesa
-revisions). PyInstaller's output exception is a distinct case and does not
+provenance (particularly Qt wheel modifications, pyproj/vcpkg builds and the
+Mesa/LLVM renderer), as well as performing an independent compatible modified
+Qt/PySide library-replacement acceptance test. PyInstaller's output exception is a distinct case and does not
 license the bundled dependencies. Until those checks are documented and the
 real Windows GUI is accepted, **public release: BLOCKED**.

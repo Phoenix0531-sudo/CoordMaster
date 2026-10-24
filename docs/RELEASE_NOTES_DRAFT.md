@@ -1,23 +1,28 @@
 # CoordMaster v0.5.0 — Windows x64 portable release candidate
 
 **Draft only. The local v0.5.0 version and internal release-candidate packaging
-are complete. Native Windows acceptance is partial; third-party source access,
-LGPL review and publication approval are pending. Do not publish this text as
+are complete. Native Windows acceptance is partial; final third-party source
+delivery/relinking, OS-DPI tests and publication approval are pending. Do not publish this text as
 a GitHub Release yet.**
 
 Current internal Windows x64 candidate:
-`CoordMaster-v0.5.0-internal-rc2-20261024-Windows-x64.zip`
+`CoordMaster-v0.5.0-internal-rc3-20261024-Windows-x64.zip`
 
 SHA-256:
-`ea0bb07da356977330d7021f7f228e341e4effed36a0bee0bce6fb350dc4fcee`
+`d221c5172ce32235fe9d9a5f1fd7d58746471e050eb10e6b02fd377bab507757`
 
 This archive passed ZIP integrity, native DLL manifest validation, executable
-file/product version checks and the project's 223 automated tests. Real
+file/product version checks and the project's automated regressions. Real
 Windows 10 desktop inspection passed packaged maximize/half-screen layout and
-single ECEF conversion at **100% display scale**. Native Windows source-app
-testing also passed targeted CRS selection, mapped CSV success/error handling,
-and English/Dark setting persistence. This is **not** a substitute for packaged
-modal acceptance or **125%/150% actual Windows scaling**; see
+single ECEF conversion at **actual 100% OS display scale**. Packaged RC3 GUI
+automation additionally passed `EPSG:32650` CRS selection, mapped CSV
+success/error handling, no overwrite on an invalid input file, and persisted
+English/Dark settings in a 960px window under simulated **Qt-process 150%**
+scaling. Projection UTM zone 50 apply and the Helmert settings open/cancel
+path were also exercised. The full source regression suite passed
+**223 tests** (2 deprecation warnings). Native-window screenshots are retained
+locally in `dist/uat-evidence-v0.5.0/`. This is **not** a substitute for
+**125%/150% actual Windows scaling**; see
 `docs/RELEASE_CANDIDATE_REVIEW.md`.
 
 ## Highlights
@@ -49,13 +54,15 @@ currently unsigned. Initial launch may trigger a Windows reputation warning.
 
 ## Before public publication
 
-- Version metadata, the new ZIP and checksum: **verified for internal RC2**.
-- Finish native-library license/provenance and LGPL corresponding-source
-  delivery; see `THIRD_PARTY_NOTICES.txt` and
+- Version metadata, the new ZIP and checksum: **verified for internal RC3**.
+- Official matching Qt/PySide source archives are already held locally with
+  verified hashes, separately from the EXE ZIP. Finish distributor-controlled
+  LGPL source delivery and independent library-replacement testing, plus
+  outstanding wheel build/patch provenance. See `THIRD_PARTY_NOTICES.txt` and
   `licenses/SOURCE_ACCESS.md` inside the candidate package.
 - Complete outstanding independent real-Windows **125%/150% OS scaling**,
-  packaged modal CRS/batch/settings scenarios, cancellation and relevant
-  projection/Helmert settings behavior.
+  full modal CRS/code/name/swap matrix, batch cancellation and the remaining
+  Helmert value-edit/reopen behavior.
 - Keep this candidate and release notes internal until source-access and GUI
   gates are closed and public publication is separately authorized.
 

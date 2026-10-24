@@ -6,8 +6,8 @@ publish, push, or create a GitHub Release merely because a ZIP and checksum exis
 Current **v0.5.0 internal Windows x64 release candidate**, rebuilt and inspected
 on 2026-10-24:
 
-- Archive: `dist/CoordMaster-v0.5.0-internal-rc2-20261024-Windows-x64.zip`
-- SHA-256: `ea0bb07da356977330d7021f7f228e341e4effed36a0bee0bce6fb350dc4fcee`
+- Archive: `dist/CoordMaster-v0.5.0-internal-rc3-20261024-Windows-x64.zip`
+- SHA-256: `d221c5172ce32235fe9d9a5f1fd7d58746471e050eb10e6b02fd377bab507757`
   (also recorded in the adjacent `.zip.sha256` sidecar).
 - ZIP integrity passed for **328 entries**. It includes 54 DLLs, 25 `.pyd`
   extensions, the two READMEs, third-party notices, source-access instructions
@@ -19,8 +19,21 @@ on 2026-10-24:
   native DLL and extension-module files are byte-identical; only OpenSSL
   `libcrypto-3-x64.dll` and `libssl-3-x64.dll` differ. Both now match the
   managed CPython 3.13.13 distribution's **OpenSSL 3.5.6** DLLs exactly.
-- `uv lock --check --offline`, Ruff and all **223 tests** passed. The ZIP,
-  SHA sidecar and this review are **internal artifacts only**.
+- `scripts/verify_windows_archive.py` checked the complete CRCs, sidecar,
+  version, current README/notices/source-access texts, eight native notice
+  files, and the hashes of all 54 bundled DLLs. `uv lock --check --offline`
+  and Ruff passed; `uv run --offline pytest -q` reported **223 passed,
+  2 deprecation warnings** on 2026-10-24.
+  The ZIP, sidecar and this review are **internal artifacts only**.
+
+RC2 remains a previously verified but **superseded internal** build; RC3 adds
+the original release-tag license files for the actual libjpeg-turbo **3.1.4.1**
+and libffi **3.4.6** bundled binaries and the more exact source-access mapping.
+The separate official Qt and PySide/Shiboken 6.12.0 source archives were
+downloaded to `dist/source-offer-v0.5.0/` (not in the application ZIP), then
+reverified by `scripts/prepare_lgpl_source_bundle.ps1 -VerifyOnly`; both
+files matched their pinned sizes and SHA-256 values. That prepares local
+source retention, **not yet public corresponding-source delivery**.
 
 The first v0.5.0 candidate (RC1) was **rejected** after inspection found
 unintended OpenSSL 3.5.5 DLLs resolved from a Hermes Git tool on `PATH`.
@@ -95,6 +108,35 @@ longitude `117`, height `42` and invoked conversion in the **packaged
 EXE** with source `EPSG:4326`, target `EPSG:4978`; it returned
 X=`-2895632.6716`, Y=`5682999.1014`, Z=`0.0000`.
 
+The new repeatable `scripts/uat_windows_packaged.ps1` additionally drove the
+**actual v0.5.0 RC3 frozen EXE** under isolated temporary settings, using
+native Windows UI Automation and window-relative input directed only at its
+own PID:
+
+- In a **960×950px** native window with per-process `QT_SCALE_FACTOR=1.5`,
+  all required main action/navigation buttons stayed inside the main-window
+  bounds. The same bound check passed with Qt scale **1.25**. This changes
+  **only the app process's Qt scaling**; it is **not a Windows OS 125%/150%
+  display scale test**.
+- The packaged CRS selector searched and selected `EPSG:32650`, and the main
+  source-CRS button updated as expected.
+- The packaged batch dialog converted `id,lon,h,lat` with one valid and one
+  invalid row; the output CSV preserved input fields and appended result,
+  status and error fields. An invalid input file did not overwrite a sentinel
+  existing output file.
+- The packaged settings dialog selected English and Dark and wrote valid
+  `language.json` / `display.json` values in an isolated config folder.
+- Its nested projection dialog accepted the default UTM zone 50 and changed
+  the application's target CRS to `EPSG:32650`; the nested manual Helmert
+  dialog opened with Save/Cancel actions and was canceled without changing
+  any transformation parameters.
+- Original native-window PNG evidence was captured by
+  `scripts/capture_windows_packaged.ps1` under
+  `dist/uat-evidence-v0.5.0/` for 1440×900 Qt-process 100% and 960×900
+  Qt-process 125%/150%. At the narrow simulated 150% scale, the middle
+  content scrolls vertically while the bottom Convert/Copy actions remain
+  visible. These captures are **not** actual OS-DPI 125%/150% evidence.
+
 Native Windows Qt tests against the **same project source** (rather than the
 frozen EXE) also covered:
 
@@ -109,8 +151,8 @@ frozen EXE) also covered:
 - The settings dialog switched to **English + Dark**, stored those choices
   in the isolated config and correctly restored them in a fresh app instance.
 
-These demonstrate functioning native controls but do **not** establish that
-every modal path was separately driven through the packaged executable. Actual
+These demonstrate functioning native controls in both source and packaged
+processes, but do **not** establish a complete modal/window matrix. Actual
 OS scaling at 125% and 150% is **not yet tested**; altering the user's
 system-wide scaling was deliberately avoided.
 
@@ -140,13 +182,13 @@ packaged EXE. They remain separate from native Windows evidence.
 
 | Scenario | Action and expected behavior | Native result |
 | --- | --- | --- |
-| Maximize | At 100%, 125% and 150% Windows display scale, maximize the app; title, toolbar, CRS fields, results and bottom actions are visible or reachable without overlap. | **PASS at 100% packaged EXE**; 125%/150% PENDING |
-| Half-screen | Snap to half the display (approximately 960 px wide on a 1920 px display); navigation reflows, no horizontal clipping, scrolling works, and dialogs remain on-screen. | **PASS at 100% packaged EXE for main window**; modal layouts at other scales PENDING |
-| Font and language | Check Chinese and English labels at each scale; long CRS names, operation details, dropdown lists and buttons do not overlap or truncate essential meaning. | **PARTIAL**: packaged Chinese main UI and native Qt English/Dark settings visually checked at 100%; 125%/150% PENDING |
-| CRS picker | Search `EPSG:4326` and `EPSG:32650` by code and name, apply selections, inspect the operation information, and swap source/target. | **PARTIAL**: `EPSG:32650` search/apply PASS in native Windows source app; packaged modal and full search/swap matrix PENDING |
+| Maximize | At 100%, 125% and 150% Windows display scale, maximize the app; title, toolbar, CRS fields, results and bottom actions are visible or reachable without overlap. | **PASS at actual OS 100% packaged EXE**; actual OS 125%/150% PENDING |
+| Half-screen | Snap to half the display (approximately 960 px wide on a 1920 px display); navigation reflows, no horizontal clipping, scrolling works, and dialogs remain on-screen. | **PASS at 100% packaged EXE main window**; Qt-process 125%/150% 960px button bounds PASS; actual OS scaling PENDING |
+| Font and language | Check Chinese and English labels at each scale; long CRS names, operation details, dropdown lists and buttons do not overlap or truncate essential meaning. | **PARTIAL**: packaged settings successfully select/persist English/Dark at Qt-process 150%; full visual inspection at OS 125%/150% PENDING |
+| CRS picker | Search `EPSG:4326` and `EPSG:32650` by code and name, apply selections, inspect the operation information, and swap source/target. | **PARTIAL**: `EPSG:32650` search/apply PASS through packaged RC3 dialog at Qt-process 150%; full code/name/swap matrix PENDING |
 | Single conversion | With source `EPSG:4326`, target `EPSG:32650`, enter latitude `0`, longitude `117`, height `42`; expected Easting `500000`, Northing `0`, retained height `42` to the displayed precision. | **PASS**: source app target 32650; packaged EXE separately PASS for target 4978 |
-| Batch CSV | Import `id,lon,h,lat` with `A,117,42,0`; verify mapped columns, preview, progress, successful appended output fields, error-row handling, cancellation and no overwrite on invalid input. | **PARTIAL**: native Windows source app mapping, preview, success and invalid-row retention PASS; packaged modal, cancellation and no-overwrite checks PENDING |
-| Settings | Change theme and language, save relevant projection/Helmert choices, close and reopen, and confirm values persist without affecting conversion correctness. | **PARTIAL**: native Windows source app English/Dark persistence PASS; projection/Helmert paths and packaged dialog PENDING |
+| Batch CSV | Import `id,lon,h,lat` with `A,117,42,0`; verify mapped columns, preview, progress, successful appended output fields, error-row handling, cancellation and no overwrite on invalid input. | **PARTIAL**: packaged RC3 mapped output with valid and invalid rows PASS; existing file preserved on invalid input PASS; cancellation and full progress inspection PENDING |
+| Settings | Change theme and language, save relevant projection/Helmert choices, close and reopen, and confirm values persist without affecting conversion correctness. | **PARTIAL**: packaged RC3 English/Dark preference files PASS at Qt-process 150%; projection UTM 50 apply PASS; Helmert open/cancel PASS; actual Helmert value edit and reopened packaged persistence PENDING |
 
 Record the Windows version, display resolution, actual OS scaling percentages,
 application build ZIP SHA-256, date, screenshots/recording, tester, and any
@@ -154,9 +196,10 @@ failure reproduction steps. Do not convert `PENDING` to `PASS` from test-suite
 results alone.
 
 **Public release remains BLOCKED** pending exact remaining native-library
-provenance and a compliant corresponding-source / LGPL replacement route,
-125%/150% real OS-DPI acceptance, and completion of the partially exercised
-modal scenarios. A release publisher must review these gates and separately
+build/patch provenance and a compliant corresponding-source distribution / LGPL
+independently built library-replacement route, 125%/150% real OS-DPI acceptance,
+and completion of the remaining partially exercised modal scenarios. A release
+publisher must review these gates and separately
 authorize publication; the internal version choice alone is not that approval.
 
 ## Draft release note outline (hold publication)

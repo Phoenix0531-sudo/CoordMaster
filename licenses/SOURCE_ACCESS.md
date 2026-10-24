@@ -128,8 +128,10 @@ build flags and any modifications; consult the upstream wheel's notices.
 Retrieved verbatim from the matching official upstream release tags where a
 version is pinned; local SHA-256 recorded per file. Files without a pinned
 version are current upstream project texts and must not be read as proof of
-the exact bundled revision. The staged texts ship as `licenses/native-deps/`
-from the next build; the existing candidate ZIPs predate them.
+the exact bundled revision. The internal licensing-review RC2 ZIP dated
+2026-10-24 includes these texts under `licenses/native-deps/`; the original
+0.4.1 ZIP and first internal-review ZIP predate them. Including notice texts
+does not resolve unknown binary build provenance or the Qt source-access gate.
 
 | Component (PE-observed version) | License | Staged file | Upstream original | SHA-256 |
 | --- | --- | --- | --- | --- |
@@ -158,8 +160,8 @@ distributor.
 (GPL-2.0-or-later with bootloader exception) is staged verbatim at
 `licenses/pyinstaller-bootloader/COPYING.txt`, SHA-256
 `0598064c7d2718e38d7914a7d08343b2fa008e3bea9ebba2aa7a6ffa5900dd64`,
-and ships as `licenses/PyInstaller-Bootloader-COPYING.txt` from the next
-build.
+and is included as `licenses/PyInstaller-Bootloader-COPYING.txt` in the
+internal licensing-review RC2 ZIP. Earlier ZIPs predate that addition.
 
 ## Retrieving and verifying sources
 

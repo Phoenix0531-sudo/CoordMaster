@@ -22,9 +22,9 @@ previous internal-review ZIP (319 entries), it adds `licenses/native-deps/`
 (eight upstream license originals: OpenSSL 3.5.7, curl 8.19.0, libtiff 4.7.1, zlib 1.3.1,
 liblzma 5.8.3, plus version-unresolved libjpeg-turbo, libffi and Mesa texts),
 adds `licenses/PyInstaller-Bootloader-COPYING.txt`, and refreshes only
-`THIRD_PARTY_NOTICES.txt` and `licenses/SOURCE_ACCESS.md` to the current
-repository versions. The original 0.4.1 ZIP (318 entries) is an earlier
-baseline: it also predates the README updates and addition of
+`THIRD_PARTY_NOTICES.txt` and `licenses/SOURCE_ACCESS.md` to their repository
+versions at the time RC2 was packaged. The original 0.4.1 ZIP (318 entries)
+is an earlier baseline: it also predates the README updates and addition of
 `licenses/SOURCE_ACCESS.md`; the nine-added/two-updated comparison here
 is specifically against the previous internal-review ZIP. This remains an
 internal review artifact: it keeps version 0.4.1, does not turn the
@@ -57,6 +57,30 @@ The offscreen Qt tests and simulated Qt scaling checks are valuable regressions,
 but they are not evidence of native Windows display scaling or visual quality.
 Use a real Windows desktop, **restart the application after each OS scale
 change**, and capture labelled screenshots or one continuous screen recording.
+
+### Qt offscreen visual and interaction regression (2026-10-24)
+
+- Rendered the current source application's main window at 1280×800 and 680×800
+  logical pixels, plus simulated 100%, 125% and 150% Qt scaling. The narrow
+  layout reflowed and retained fixed bottom actions; horizontal scroll maximum
+  was zero in the measured cases.
+- Visually inspected the CRS picker, batch CSV dialog (including a populated
+  preview and automatically mapped columns), and settings dialog. At simulated
+  150% scale, dialogs remained operable; the CRS definition expanded without
+  moving its confirmation controls outside the window.
+- Exercised the source-CRS button through selection of `EPSG:32650`: the main
+  window switched to its projected-coordinate input page. Exercised language
+  and theme controls with preference writes mocked to avoid changing user data.
+- Imported a temporary `latitude,longitude,height` CSV in the batch dialog,
+  mapped all three columns, and converted one row from `EPSG:4326` to
+  `EPSG:4978`. The output retained original columns, appended result/status
+  columns, and reported one success with zero failures.
+- The offscreen Qt platform exposed no default fonts; the screenshot harness
+  registered Microsoft YaHei UI to render Chinese correctly. This is a test
+  environment condition, not evidence of missing glyphs on a native desktop.
+
+These checks ran against the **source application**, not the packaged EXE,
+and do not change any `PENDING` native-Windows scenario below to `PASS`.
 
 | Scenario | Action and expected behavior | Native result |
 | --- | --- | --- |

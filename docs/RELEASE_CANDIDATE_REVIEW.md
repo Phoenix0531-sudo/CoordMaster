@@ -10,6 +10,27 @@ It contains 319 entries, passes ZIP integrity testing, embeds the updated
 license/source-access material, and retains the identical original 0.4.1 EXE.
 This **does not** close the new-version or public redistribution gates below.
 
+Licensing refresh candidate prepared on 2026-10-24:
+`dist/CoordMaster-0.4.1-internal-review-licensing-rc2-20261024-Windows-x64.zip`
+with SHA-256
+`4e47389217377736b643f8e6eeb9d6277e45db76b885f6c7ca9f625f8109003e`
+(sidecar `.sha256` alongside). It contains 328 entries (325 files plus the
+same three stored directory entries as the original ZIP), passes ZIP
+integrity testing, and reuses the already-reviewed 0.4.1 EXE and all 54
+native DLLs byte-for-byte — no rebuild, no source change. Compared with the
+previous internal-review ZIP (319 entries), it adds `licenses/native-deps/`
+(eight upstream license originals: OpenSSL 3.5.7, curl 8.19.0, libtiff 4.7.1, zlib 1.3.1,
+liblzma 5.8.3, plus version-unresolved libjpeg-turbo, libffi and Mesa texts),
+adds `licenses/PyInstaller-Bootloader-COPYING.txt`, and refreshes only
+`THIRD_PARTY_NOTICES.txt` and `licenses/SOURCE_ACCESS.md` to the current
+repository versions. The original 0.4.1 ZIP (318 entries) is an earlier
+baseline: it also predates the README updates and addition of
+`licenses/SOURCE_ACCESS.md`; the nine-added/two-updated comparison here
+is specifically against the previous internal-review ZIP. This remains an
+internal review artifact: it keeps version 0.4.1, does not turn the
+`[Unreleased]` changelog entries into a
+release, and does not close the real-GUI or redistribution gates below.
+
 ## Version and artifact gate
 
 - Existing baseline: `pyproject.toml` declares `0.4.1`, and the existing

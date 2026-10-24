@@ -16,7 +16,7 @@
 
 ## Windows portable download
 
-Fully extract `CoordMaster-Windows-x64.zip` and run `CoordMaster/CoordMaster.exe`. No Python installation is required. Keep the `_internal` folder next to the executable.
+Fully extract the supplied **Windows x64 portable ZIP** (the archive name varies by release or review build) and run `CoordMaster/CoordMaster.exe`. No Python installation is required. Keep the `_internal` folder next to the executable.
 
 Developers can rebuild it using `powershell -NoProfile -File scripts/build_windows.ps1`. There is no installer or code signature in the current release candidate, so Windows may show a reputation warning.
 

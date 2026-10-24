@@ -16,7 +16,7 @@
 
 ## Windows 便携版
 
-下载并**完整解压** `CoordMaster-Windows-x64.zip`，双击 `CoordMaster/CoordMaster.exe`。不需要安装 Python；请保留 `_internal` 目录。
+下载并**完整解压**对应的 **Windows x64 便携 ZIP**（正式版与内部复核版文件名不同），双击 `CoordMaster/CoordMaster.exe`。不需要安装 Python；请保留 `_internal` 目录。
 
 项目中执行 `powershell -NoProfile -File scripts/build_windows.ps1` 可重建便携版。当前不包含安装器或代码签名，Windows 可能出现首次运行信誉提示。
 

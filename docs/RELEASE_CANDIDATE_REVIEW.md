@@ -5,7 +5,7 @@ publish, push, or create a GitHub Release merely because a ZIP and checksum exis
 
 Internal review artifact prepared on 2026-10-24:
 `dist/CoordMaster-0.4.1-internal-review-20261024-Windows-x64.zip` with
-SHA-256 `6a88ec0e63673cabc535fdd88d63b5a58fc5a7c1f368e24e4d69832b4184b3d8`.
+SHA-256 `20aa96b0e25259078cdedeab033c74e0f55d0a351b13a564a6201a1c5dd9c675`.
 It contains 319 entries, passes ZIP integrity testing, embeds the updated
 license/source-access material, and retains the identical original 0.4.1 EXE.
 This **does not** close the new-version or public redistribution gates below.
@@ -22,6 +22,10 @@ This **does not** close the new-version or public redistribution gates below.
 - Keep the previous `dist/CoordMaster-Windows-x64.zip` unchanged. Verify the
   candidate's full ZIP inventory, embedded README and licensing material,
   executable version resource, and a separately recorded SHA-256 digest.
+- The existing `scripts/build_windows.ps1` ends with `Compress-Archive -Force`
+  targeting that previous ZIP name. Do **not** run it unchanged for final
+  preparation; first use a versioned/isolate-output build route so the original
+  artifact remains available for comparison.
 - Third-party source access must be matched to the **actual packaged files**;
   a version-matched upstream URL by itself is not proof of a complete
   corresponding-source offer. Review this gate separately before redistribution.

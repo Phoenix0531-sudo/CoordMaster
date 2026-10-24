@@ -18,7 +18,7 @@
 
 下载并**完整解压**对应的 **Windows x64 便携 ZIP**（正式版与内部复核版文件名不同），双击 `CoordMaster/CoordMaster.exe`。不需要安装 Python；请保留 `_internal` 目录。
 
-项目中执行 `powershell -NoProfile -File scripts/build_windows.ps1` 可重建便携版。当前不包含安装器或代码签名，Windows 可能出现首次运行信誉提示。
+项目中执行 `powershell -NoProfile -File scripts/build_windows.ps1` 可重建便携版；目标 ZIP 已存在时脚本会拒绝覆盖，可用 `-ArchiveName` 指定新的 ZIP 文件名，并自动生成同名 `.sha256`。当前不包含安装器或代码签名，Windows 可能出现首次运行信誉提示。
 
 ## 从源码运行
 
@@ -56,7 +56,7 @@ PROJ 会依据 CRS 定义选择可用的转换操作；请核对**适用区域�
 
 - `core.py`：无 GUI 依赖的计算引擎；`main.py` 和 `ui.ui`：主窗口；`ui.py` 由 `pyside6-uic` 生成；`batch_dialog.py`、`crs_dialog.py`：批量和 CRS 选择；`cli.py`：命令行。
 - 配置：Windows `%APPDATA%\CoordMaster`；可设置 `COORDMASTER_CONFIG_DIR` 覆盖。
-- 项目源码使用 MIT 许可证（`LICENSE`）。便携分发包含另行授权的 Qt/PySide6、pyproj/PROJ 等组件；`THIRD_PARTY_NOTICES.txt` 说明 LGPL 动态库替换方式及待核查的再分发事项，包内 `licenses/` 收录许可原文和构建时实际版本。本候选包不构成法律合规认证；公开再分发前仍须补齐原生依赖通知并落实对应源码义务。
+- 项目源码使用 MIT 许可证（`LICENSE`）。便携分发包含另行授权的 Qt/PySide6、pyproj/PROJ 等组件；`THIRD_PARTY_NOTICES.txt` 说明 LGPL 动态库替换方式及待核查的再分发事项。内部许可复核包已收录目前识别出的依赖许可文本与实际运行版本，但部分预编译库的精确构建来源及 Qt 对应源码交付方案仍待核实。本候选包不构成法律合规认证，公开再分发前需完成该项审查。
 - 实际二进制、上游源码包与校验值的对应清单，以及尚未查明的构建来源，见 [`licenses/SOURCE_ACCESS.md`](licenses/SOURCE_ACCESS.md)；这份清单不等于已经履行 LGPL 源码提供义务。
 - CI 检查 Python 3.12–3.14 的 Ruff/pytest 及 Windows 便携构建；保留本地 Python 打包和 CLI，不再维护 Docker 或自动 PyPI 发布。
 - 自动化 100/125/150% Qt 缩放检查将窗口限制在当前显示器工作区并实际触发转换；这不等于真实 Windows 系统 DPI 验收，也不替代独立视觉评审。

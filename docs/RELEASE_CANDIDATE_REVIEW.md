@@ -43,10 +43,14 @@ release, and does not close the real-GUI or redistribution gates below.
 - Keep the previous `dist/CoordMaster-Windows-x64.zip` unchanged. Verify the
   candidate's full ZIP inventory, embedded README and licensing material,
   executable version resource, and a separately recorded SHA-256 digest.
-- The existing `scripts/build_windows.ps1` ends with `Compress-Archive -Force`
-  targeting that previous ZIP name. Do **not** run it unchanged for final
-  preparation; first use a versioned/isolate-output build route so the original
-  artifact remains available for comparison.
+- `scripts/build_windows.ps1` now refuses to overwrite any existing ZIP or
+  sidecar, accepts a versioned `-ArchiveName`, checks the Python and Windows
+  resource version strings and fixed numeric tuples (plus any version in the
+  filename), and generates a SHA-256 sidecar. Use a **new versioned archive
+  name** for the final candidate; the original ZIP must remain available
+  for comparison.
+  The script still rebuilds the working `dist/CoordMaster/` staging directory,
+  so do not treat that directory as a protected reference artifact.
 - Third-party source access must be matched to the **actual packaged files**;
   a version-matched upstream URL by itself is not proof of a complete
   corresponding-source offer. Review this gate separately before redistribution.

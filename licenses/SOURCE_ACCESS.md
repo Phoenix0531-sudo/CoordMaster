@@ -1,0 +1,144 @@
+# CoordMaster portable build: source access and binary provenance
+
+This file describes the **observed Windows x64 portable artifact**, not all of
+the project's possible dependencies. It is a retrieval and review record, **not
+a promise that corresponding-source redistribution obligations have already
+been fulfilled**. The pre-release artifact remains internal.
+
+## Binary-to-source identification
+
+The inspected `CoordMaster-Windows-x64.zip` contains 318 entries, including
+54 DLL paths and 25 `.pyd` extension paths. The DLL manifest's 54 SHA-256
+values match the archived files. Eight pairs are byte-identical copies under
+`_internal/` and `_internal/pyproj.libs/`; these are eight components, not
+sixteen independently licensed works. Identify the exact candidate again
+after every rebuild.
+
+| Actual bundled work | Evidence in this build | Source retrieval |
+| --- | --- | --- |
+| Qt Core, Gui, Network, Svg, Widgets, Windows platform/image/network plugins | Qt `6.12.0`; `Qt6*.dll` and Qt plugin DLLs under `_internal/PySide6` | Qt 6.12.0 upstream source archive below |
+| PySide6-Essentials and Shiboken Python bindings | `6.12.0`; `pyside6.abi3.dll`, `shiboken6.abi3.dll`, `PySide6/*.pyd`, `shiboken6/*.pyd` | Qt for Python/Shiboken 6.12.0 source archive below |
+| pyproj extension modules | `3.8.0`; `_internal/pyproj/*.pyd` | pyproj 3.8.0 sdist below |
+| PROJ native library | Runtime reports PROJ `9.8.1`; `proj_9-*.dll` (two identical copies) | Official PROJ 9.8.1 source archive below |
+| Python runtime and standard extensions | Python `3.13.13`; `python313.dll`, `python3.dll`, standard-library `.pyd` files; byte-for-byte match of packaged `python313.dll` against the uv-managed CPython installation | CPython 3.13.13 source **plus the build recipe and patches** for Astral `python-build-standalone` build `20260510`; bundled `Python-LICENSE.txt` |
+| PyInstaller bootloader inside `CoordMaster.exe` | `build/pyinstaller/CoordMaster/EXE-00.toc` identifies the `runw.exe` bootloader in the cached **PyInstaller 6.22.3** installation; built EXE and archived EXE match | PyInstaller source tag `v6.22.3` and its bootloader distribution exception; reproduce against recorded bootloader before public release |
+| Other non-Qt native DLLs | OpenSSL, curl, libffi, liblzma, JPEG, TIFF, SQLite, zlib, Mesa software renderer and Microsoft runtime DLLs are present | Exact vendor versions, build/patch provenance and relevant notices **still require verification** |
+
+### Additional local binary provenance (not an upstream source audit)
+
+The bundled `python313.dll` and uv-managed
+`cpython-3.13.13-windows-x86_64-none/python313.dll` both have SHA-256
+`a049780ec6abb5de96b89819b3d0ec94a2ce373508d2c2c3510eab6c02895265`.
+The uv-managed Python installation contains a `BUILD` marker `20260510`.
+Astral's `python-build-standalone` supplies uv's managed Python distributions;
+the official CPython tarball alone does not document that specific compiled
+distribution's build settings, patches or native dependencies.
+The packaged `_internal/libffi-8.dll` also matches that managed Python
+installation's `DLLs/libffi-8.dll` byte-for-byte (SHA-256
+`fa39a2083b10d3742c545eaeb1d84c85351d90a5de8aec552cc80c1be8879914`).
+The packaged `_internal/PySide6/opengl32sw.dll` matches the installed
+PySide6-Essentials wheel copy byte-for-byte (SHA-256
+`18aedc7a4b610f53bcc7b7a5c5ed9293c7e86f030e3273ad54ed3bb1ebd36702`).
+Thus these two DLLs have identified distribution owners, but their precise
+upstream third-party license/patch notices still need confirmation.
+
+The retained PyInstaller build trace identifies
+`PyInstaller/bootloader/Windows-64bit-intel/runw.exe` in a cache containing
+`pyinstaller-6.22.3.dist-info`. The cached bootloader SHA-256 is
+`2291f269c3a3804fde1079462239e09a8b32ffbeeaa8f628a531faf5be77d41`.
+The build trace and the current EXE have matching file timestamps and sizes;
+this is a stronger version identification than examining the EXE's strings,
+but a new release must re-record the bootloader version and hash.
+
+Windows PE version resources in the **current packaged copies** report:
+
+| Bundled library family | Observed file/product version |
+| --- | --- |
+| OpenSSL `libcrypto-3-x64` / `libssl-3-x64` | `3.5.7` |
+| curl `libcurl` | `8.19.0` |
+| XZ `liblzma` | `5.8.3` |
+| SQLite `sqlite3` | `3.53.0` |
+| TIFF `tiff` | `4.7.1` |
+| zlib `zlib1` | `1.3.1` |
+| JPEG `jpeg62` | `62,4,0,0` (ABI/file version, **not** a verified libjpeg-turbo release) |
+| MSVC runtime `msvcp140` | `14.51.36247.0`; other packaged runtime files report `14.44.35211.0` |
+
+Several files (including `libffi-8`, `proj_9` and `opengl32sw`) do not carry
+usable PE version resources. These observations do not identify the wheel's
+upstream build recipe, exact third-party source revisions or patch status.
+
+### Versioned upstream source records
+
+1. **Qt 6.12.0**:
+   `https://download.qt.io/official_releases/qt/6.12/6.12.0/single/qt-everywhere-src-6.12.0.tar.xz`
+   — 443,394,020 bytes; SHA-256
+   `98ff4f44bac6ec3e1e62ee2a4316ae0e3d15badb015d753cc0268a20db52f165`.
+   The official `.mirrorlist` URL formed by appending `.mirrorlist`
+   independently lists both values.
+2. **PySide/Shiboken 6.12.0**:
+   `https://download.qt.io/official_releases/QtForPython/pyside6/PySide6-6.12.0-src/pyside-setup-everywhere-src-6.12.0.tar.xz`
+   — 18,211,772 bytes; SHA-256
+   `099c1a597cf33c1b000e11cf68a0b82d216fb802bf81726efc720394f10c7751`.
+   The corresponding Qt mirror-detail page provides these values.
+3. **pyproj 3.8.0**:
+   `https://files.pythonhosted.org/packages/c8/29/6598570c90cbfc84ddefc3ccac4aa412bf51a527d72c74cc4fe64a5e6f24/pyproj-3.8.0.tar.gz`
+   — 242,018 bytes; SHA-256
+   `efa59725bba68bf97fa808b61302df32934acdceb6a5c92a8dd0e71dc266a876`
+   (recorded in `uv.lock`).
+4. **PROJ 9.8.1**:
+   `https://download.osgeo.org/proj/proj-9.8.1.tar.gz`, linked by the
+   official PROJ past-releases page — 5,981,846 bytes; SHA-256
+   `af5b731c145c1d13c4e3b4eeb7d167e94e845e440f71e3496b4ed8dae0291960`.
+   The downloaded upstream archive was hashed locally; the digest agrees with
+   separately published release checksums. This identifies the source archive,
+   not the full provenance of pyproj's prebuilt PROJ DLL.
+5. **CPython 3.13.13**: official Python release source at
+   `https://www.python.org/ftp/python/3.13.13/Python-3.13.13.tar.xz`,
+   the shipped `Python-LICENSE.txt`, and the Astral
+   `https://github.com/astral-sh/python-build-standalone` source/build recipe
+   corresponding to the observed `20260510` distribution. The exact source
+   revision, patches and build-dependency inventory **remain to be pinned**.
+6. **PyInstaller 6.22.3**: source tag
+   `https://github.com/pyinstaller/pyinstaller/releases/tag/v6.22.3` and
+   `https://pyinstaller.org/en/stable/license.html` (GPLv2 with the
+   executable/bootloader distribution exception; Apache-licensed files also
+   exist in the build tool). PyInstaller's official guidance expressly says
+   its license file and acknowledgement need **not** be included with the
+   resulting application; the notice here is retained for transparency,
+   not presented as a separate mandatory source bundle. The build allows
+   `pyinstaller>=6.16,<7` rather than pinning a concrete version; the observed
+   build's cache and build trace resolve that version **for this EXE only**.
+
+The `uv.lock` also records the exact Windows x64 wheel SHA-256 values:
+
+- `pyside6_essentials-6.12.0-cp310-abi3-win_amd64.whl`:
+  `c9a95102aa23c1f86516a30d5a9be37552d324eee7e567eb7508973f1218cb42`.
+- `shiboken6-6.12.0-cp310-abi3-win_amd64.whl`:
+  `a1906cb8116869178c64b6bab52623bbc8b4ceed7b30bfc3c9aa0f6e67f6438e`.
+- `pyproj-3.8.0-cp313-cp313-win_amd64.whl`:
+  `d7b542e249eb593c1af737b7124648868383b69744ab6a1a0a2ffd0113c997f4`.
+
+These hashes identify published inputs in the lockfile. They do **not**
+prove the archived DLLs were built without additional patches or modified
+linkage. A source review must reconcile the exact compiled binaries, their
+build flags and any modifications; consult the upstream wheel's notices.
+
+## Retrieving and verifying sources
+
+Download only the source archive(s) relevant to the actual binary under
+review, via the upstream URLs above. On Windows, run
+`Get-FileHash -Algorithm SHA256 <downloaded-archive>` and compare to the
+recorded SHA-256 before unpacking. Keep a copy accessible to the distributor
+along with its version, checksum and build/patch provenance. The 423 MiB Qt
+source archive is deliberately **not duplicated inside the small portable
+application ZIP**.
+
+Before public redistribution, determine and implement a compliant
+corresponding-source delivery route (including any required build and
+installation information) or an actual enforceable written offer; merely
+listing these URLs is insufficient. Validate that users can replace compatible
+LGPL libraries and run the modified application. Complete the licenses for
+all actually bundled third-party native binaries. PyInstaller's output
+exception is a distinct case and does not license the bundled dependencies.
+Until those checks are documented and the real Windows GUI is accepted,
+**public release: BLOCKED**.

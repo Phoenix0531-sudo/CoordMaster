@@ -9,7 +9,7 @@ Qt for Python / PySide6-Essentials and Shiboken6 (6.12.0)
   Copyright The Qt Company and contributors.
   Distributed under the applicable open-source Qt/PySide licenses,
   including LGPLv3 and GPLv3 alternatives, or a commercial license.
-  License terms and source: https://www.qt.io/licensing/open-source-lgpl-obligations
+  LGPL obligations: https://www.qt.io/development/open-source-lgpl-obligations
   Qt source distributions: https://download.qt.io/official_releases/qt/
   PySide source: https://code.qt.io/cgit/pyside/pyside-setup.git/
 
@@ -25,8 +25,19 @@ Python and bundled Python runtime components
   Python Software Foundation License.
   https://docs.python.org/3/license.html
 
+PyInstaller executable bootloader
+  The PyInstaller tool uses GPLv2 with an executable distribution exception
+  (and Apache 2.0 for certain tool files). Official guidance permits
+  distributing generated applications under their own license without a
+  separate PyInstaller notice; this entry is kept for build transparency.
+  The retained build trace identifies PyInstaller 6.22.3 for this executable;
+  any rebuilt artifact must be checked again.
+  https://pyinstaller.org/en/stable/license.html
+
 License material shipped in licenses/:
   versions.json records the runtime versions at build time.
+  SOURCE_ACCESS.md maps the actual bundled binaries to versioned source
+  archives and checksums, and explicitly lists unresolved build provenance.
   Python-LICENSE.txt and distribution license directories are copied verbatim
   from the installed runtime/wheels. LGPL-3.0.txt and GPL-3.0.txt are GNU texts.
   qt-attributions/ preserves upstream Qt third-party attribution HTML pages;
@@ -44,12 +55,26 @@ LGPL user rights and replacement:
   Modification and reverse engineering for debugging modifications to LGPL
   libraries are not prohibited by CoordMaster. Retain applicable notices.
   This describes the layout, not a completed binary-replacement acceptance test.
+  Qt6*.dll, pyside6.abi3.dll and shiboken6.abi3.dll are in _internal;
+  platform plugins such as qwindows.dll are in
+  _internal/PySide6/plugins/platforms. Python binding modules are .pyd files
+  under _internal/PySide6 and _internal/shiboken6; a binding replacement must
+  account for these too, not just the DLLs.
+  A same-hash copy of the shipped libraries is only a file-copy smoke test,
+  not evidence that a modified compatible library can run. Acceptance needs
+  a compatible independently built replacement, before/after hashes, loaded
+  module paths and successful GUI/core-operation checks in an isolated copy.
 
 Redistribution review still required:
   LGPL corresponding-source delivery/access and installation-information
   obligations must be satisfied for the exact libraries distributed; links
   alone and dynamic linking alone are not proof of compliance. The distributor
   must retain/provide the matching source and build information as required.
+  The generic upstream links above are not a distributor's written source
+  offer. SOURCE_ACCESS.md provides a versioned retrieval and review procedure,
+  but does not itself supply the retained corresponding source, establish
+  absence of upstream wheel patches, or fulfill a written source offer. Public
+  redistribution remains blocked pending that review and implementation.
   Bundled native dependencies also include OpenSSL, curl, TIFF, JPEG, SQLite,
   zlib, liblzma, libffi, Mesa and Microsoft runtime libraries. Their exact build
   provenance and complete corresponding notices must be reconciled before

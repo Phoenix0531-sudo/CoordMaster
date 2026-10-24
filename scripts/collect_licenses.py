@@ -35,6 +35,10 @@ def collect(destination):
         if 'GNU' not in text or len(text) < 7000:
             raise RuntimeError(f'Incomplete upstream license: {name}')
         shutil.copyfile(source / name, destination / name)
+    source_access = source / 'SOURCE_ACCESS.md'
+    if not source_access.is_file():
+        raise RuntimeError('Missing bundled source-access instructions')
+    shutil.copyfile(source_access, destination / 'SOURCE_ACCESS.md')
     (destination / 'versions.json').write_text(json.dumps(versions, indent=2), encoding='utf-8')
     runtime = destination.parent / '_internal'
     if runtime.is_dir():

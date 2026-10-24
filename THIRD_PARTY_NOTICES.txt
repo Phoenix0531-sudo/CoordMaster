@@ -41,8 +41,9 @@ License material shipped in licenses/:
   Python-LICENSE.txt and distribution license directories are copied verbatim
   from the installed runtime/wheels. LGPL-3.0.txt and GPL-3.0.txt are GNU texts.
   native-deps/ holds upstream license texts copied verbatim from the matching
-  official release tags for libraries vendored inside the pyproj wheel
-  (OpenSSL, curl, libtiff, zlib, liblzma), plus project texts for the
+  official release tags for bundled native libraries: OpenSSL from the
+  managed Python runtime, and curl, libtiff, zlib, liblzma from the pyproj
+  wheel; plus project texts for the
   version-unresolved components (libjpeg-turbo, libffi, Mesa); their upstream
   URLs and SHA-256 digests are recorded in SOURCE_ACCESS.md. SQLite is public
   domain. PyInstaller-Bootloader-COPYING.txt is the bootloader exception notice

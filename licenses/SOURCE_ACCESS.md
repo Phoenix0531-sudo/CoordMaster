@@ -7,12 +7,13 @@ been fulfilled**. The pre-release artifact remains internal.
 
 ## Binary-to-source identification
 
-The inspected `CoordMaster-Windows-x64.zip` contains 318 entries, including
-54 DLL paths and 25 `.pyd` extension paths. The DLL manifest's 54 SHA-256
-values match the archived files. Eight pairs are byte-identical copies under
-`_internal/` and `_internal/pyproj.libs/`; these are eight components, not
-sixteen independently licensed works. Identify the exact candidate again
-after every rebuild.
+The historical `CoordMaster-Windows-x64.zip` v0.4.1 baseline contains 318
+entries. The v0.5.0 internal candidate contains 54 DLL paths and 25 `.pyd`
+extension paths, with per-DLL SHA-256 values in the embedded
+`licenses/native-libraries.json`. Eight pairs are byte-identical copies
+under `_internal/` and `_internal/pyproj.libs/`; these are eight components,
+not sixteen independently licensed works. Revalidate the manifest after
+every rebuild, including the DLL origin checks below.
 
 | Actual bundled work | Evidence in this build | Source retrieval |
 | --- | --- | --- |
@@ -22,7 +23,7 @@ after every rebuild.
 | PROJ native library | Runtime reports PROJ `9.8.1`; `proj_9-*.dll` (two identical copies) | Official PROJ 9.8.1 source archive below |
 | Python runtime and standard extensions | Python `3.13.13`; `python313.dll`, `python3.dll`, standard-library `.pyd` files; byte-for-byte match of packaged `python313.dll` against the uv-managed CPython installation | CPython 3.13.13 source **plus the build recipe and patches** for Astral `python-build-standalone` build `20260510`; bundled `Python-LICENSE.txt` |
 | PyInstaller bootloader inside `CoordMaster.exe` | `build/pyinstaller/CoordMaster/EXE-00.toc` identifies the `runw.exe` bootloader in the cached **PyInstaller 6.22.3** installation; built EXE and archived EXE match | PyInstaller source tag `v6.22.3` and its bootloader distribution exception; reproduce against recorded bootloader before public release |
-| Other non-Qt native DLLs | OpenSSL, curl, libffi, liblzma, JPEG, TIFF, SQLite, zlib, Mesa software renderer and Microsoft runtime DLLs are present | PE-observed versions above; official upstream license texts staged in `licenses/native-deps/` (see the table below); binary build/patch provenance **still requires verification** |
+| Other non-Qt native DLLs | OpenSSL, curl, libffi, liblzma, JPEG, TIFF, SQLite, zlib, Mesa software renderer and Microsoft runtime DLLs are present | OpenSSL DLLs are pinned to the managed CPython distribution in the v0.5.0 build script; license texts staged in `licenses/native-deps/`; other binary build/patch provenance **still requires verification** |
 
 ### Additional local binary provenance (not an upstream source audit)
 
@@ -42,6 +43,20 @@ PySide6-Essentials wheel copy byte-for-byte (SHA-256
 Thus these two DLLs have identified distribution owners, but their precise
 upstream third-party license/patch notices still need confirmation.
 
+The v0.5.0 packaging check also pins both OpenSSL DLLs to the **same managed
+CPython 3.13.13 distribution**, rather than accepting a same-named DLL from
+an unrelated Git or other executable directory on `PATH`:
+
+- `_internal/libcrypto-3-x64.dll`: OpenSSL `3.5.6`, SHA-256
+  `dc62f57d7f00f02d37d3fcb96c847be59ddbac4914e6db9389757d3eacee3b7a`.
+- `_internal/libssl-3-x64.dll`: OpenSSL `3.5.6`, SHA-256
+  `6abd6cb59b82bed9e2b54e0b1fa636e5b302d49f669b40cee7779fdd5c76a296`.
+
+The internal v0.5.0 build script verifies both byte-for-byte against the
+managed CPython `DLLs/` directory after PyInstaller collection. The earlier
+v0.4.1 licensing-review RC2 ZIP instead contains OpenSSL `3.5.7` binaries;
+it remains an unchanged historical artifact, not the provenance for v0.5.0.
+
 The retained PyInstaller build trace identifies
 `PyInstaller/bootloader/Windows-64bit-intel/runw.exe` in a cache containing
 `pyinstaller-6.22.3.dist-info`. The cached bootloader SHA-256 is
@@ -50,11 +65,11 @@ The build trace and the current EXE have matching file timestamps and sizes;
 this is a stronger version identification than examining the EXE's strings,
 but a new release must re-record the bootloader version and hash.
 
-Windows PE version resources in the **current packaged copies** report:
+Windows PE version resources in the **v0.5.0 candidate build** report:
 
 | Bundled library family | Observed file/product version |
 | --- | --- |
-| OpenSSL `libcrypto-3-x64` / `libssl-3-x64` | `3.5.7` |
+| OpenSSL `libcrypto-3-x64` / `libssl-3-x64` | `3.5.6` (managed CPython; v0.4.1 RC2 contained `3.5.7`) |
 | curl `libcurl` | `8.19.0` |
 | XZ `liblzma` | `5.8.3` |
 | SQLite `sqlite3` | `3.53.0` |
@@ -128,14 +143,15 @@ build flags and any modifications; consult the upstream wheel's notices.
 Retrieved verbatim from the matching official upstream release tags where a
 version is pinned; local SHA-256 recorded per file. Files without a pinned
 version are current upstream project texts and must not be read as proof of
-the exact bundled revision. The internal licensing-review RC2 ZIP dated
-2026-10-24 includes these texts under `licenses/native-deps/`; the original
-0.4.1 ZIP and first internal-review ZIP predate them. Including notice texts
-does not resolve unknown binary build provenance or the Qt source-access gate.
+the exact bundled revision. The historical 0.4.1 licensing-review RC2 ZIP
+dated 2026-10-24 contains the `3.5.7` OpenSSL text; the v0.5.0 candidate
+stages the same officially verified Apache-2.0 text from the `3.5.6` source
+tag (both tagged files have identical bytes and SHA-256). Including notice
+texts does not resolve unknown binary build provenance or Qt source delivery.
 
 | Component (PE-observed version) | License | Staged file | Upstream original | SHA-256 |
 | --- | --- | --- | --- | --- |
-| OpenSSL `3.5.7` | Apache-2.0 | `openssl-3.5.7-LICENSE.txt` | `raw.githubusercontent.com/openssl/openssl/openssl-3.5.7/LICENSE.txt` | `7d5450cb2d142651b8afa315b5f238efc805dad827d91ba367d8516bc9d49e7a` |
+| OpenSSL `3.5.6` | Apache-2.0 | `openssl-3.5.6-LICENSE.txt` | `raw.githubusercontent.com/openssl/openssl/openssl-3.5.6/LICENSE.txt` | `7d5450cb2d142651b8afa315b5f238efc805dad827d91ba367d8516bc9d49e7a` |
 | curl `8.19.0` | curl license | `libcurl-8.19.0-COPYING.txt` | `raw.githubusercontent.com/curl/curl/curl-8_19_0/COPYING` | `82f2f4427d6545ee5aaac4f0b80428da6cc8ba41c2cf5da3a03680ec327b9681` |
 | libtiff `4.7.1` | libtiff license | `libtiff-4.7.1-LICENSE.md` | `gitlab.com/libtiff/libtiff/-/raw/v4.7.1/LICENSE.md` | `0e27c2382d7b8147972bbb746e04059a1152c8d0fda9d03ef1399d1a433c4ade` |
 | zlib `1.3.1` | zlib license | `zlib-1.3.1-LICENSE.txt` | `raw.githubusercontent.com/madler/zlib/v1.3.1/LICENSE` | `845efc77857d485d91fb3e0b884aaa929368c717ae8186b66fe1ed2495753243` |

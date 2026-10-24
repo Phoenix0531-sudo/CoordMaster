@@ -20,6 +20,8 @@ Fully extract the supplied **Windows x64 portable ZIP** (the archive name varies
 
 Developers can rebuild it using `powershell -NoProfile -File scripts/build_windows.ps1`. Existing ZIPs are preserved: use `-ArchiveName` to select a new filename; a matching `.sha256` file is generated automatically. There is no installer or code signature in the current release candidate, so Windows may show a reputation warning.
 
+The v0.5.0 candidate uses a separate versioned ZIP; until native Windows and third-party redistribution checks are complete, it is **for internal review only**. Compare `Get-FileHash -Algorithm SHA256 <ZIP file>` with the accompanying `<ZIP file>.sha256` before extracting.
+
 ## Run from source
 
 Python 3.12+ and [uv](https://docs.astral.sh/uv/) are required:

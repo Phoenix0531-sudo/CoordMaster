@@ -20,6 +20,8 @@
 
 项目中执行 `powershell -NoProfile -File scripts/build_windows.ps1` 可重建便携版；目标 ZIP 已存在时脚本会拒绝覆盖，可用 `-ArchiveName` 指定新的 ZIP 文件名，并自动生成同名 `.sha256`。当前不包含安装器或代码签名，Windows 可能出现首次运行信誉提示。
 
+v0.5.0 使用单独命名的候选 ZIP。在真实 Windows 界面验收与第三方再分发审查完成前，**仅供内部复核，不对外发布**。解压前用 `Get-FileHash -Algorithm SHA256 <ZIP 文件>` 与同名 `.sha256` 校验文件核对。
+
 ## 从源码运行
 
 需要 Python 3.12+、[uv](https://docs.astral.sh/uv/)：

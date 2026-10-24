@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.5.0] - 2026-10-24 (internal release candidate; not published)
+
+### Changed
+
 - CRS-first offline desktop UI with responsive navigation, explicit manual Helmert operation and collapsed full CRS definitions.
 - GUI CSV exports preserve original fields by default; legacy coordinate-only output remains available.
 - Windows portable ZIP is the release target; local Python packaging and CLI entry points remain supported.

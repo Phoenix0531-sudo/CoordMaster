@@ -1,8 +1,8 @@
 # CoordMaster v0.5.0 — Windows x64 portable release candidate
 
 **Draft only. The local v0.5.0 version and internal release-candidate packaging
-are complete. Native Windows acceptance is partial; final third-party source
-delivery/relinking, OS-DPI tests and publication approval are pending. Do not publish this text as
+are complete. Native Windows acceptance is scoped; final third-party source
+delivery/relinking and publication approval are pending. Do not publish this text as
 a GitHub Release yet.**
 
 Current internal Windows x64 candidate:
@@ -22,7 +22,8 @@ scaling. Projection UTM zone 50 apply and the Helmert settings open/cancel
 path were also exercised. The full source regression suite passed
 **223 tests** (2 deprecation warnings). Native-window screenshots are retained
 locally in `dist/uat-evidence-v0.5.0/`. This is **not** a substitute for
-**125%/150% actual Windows scaling**; see
+**125%/150% actual Windows scaling**: the owner removed those OS-level tests
+from the release acceptance scope on 2026-10-25; they were not passed. See
 `docs/RELEASE_CANDIDATE_REVIEW.md`.
 
 ## Highlights
@@ -60,9 +61,10 @@ currently unsigned. Initial launch may trigger a Windows reputation warning.
   LGPL source delivery and independent library-replacement testing, plus
   outstanding wheel build/patch provenance. See `THIRD_PARTY_NOTICES.txt` and
   `licenses/SOURCE_ACCESS.md` inside the candidate package.
-- Complete outstanding independent real-Windows **125%/150% OS scaling**,
-  full modal CRS/code/name/swap matrix, batch cancellation and the remaining
-  Helmert value-edit/reopen behavior.
+- OS-level **125%/150% scaling** is explicitly **out of this release's test
+  scope by owner decision** (not a PASS). Complete the remaining full modal
+  CRS/code/name/swap matrix, batch cancellation and Helmert value-edit/reopen
+  behavior, or document their explicit release disposition.
 - Keep this candidate and release notes internal until source-access and GUI
   gates are closed and public publication is separately authorized.
 

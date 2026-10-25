@@ -153,8 +153,12 @@ frozen EXE) also covered:
 
 These demonstrate functioning native controls in both source and packaged
 processes, but do **not** establish a complete modal/window matrix. Actual
-OS scaling at 125% and 150% is **not yet tested**; altering the user's
-system-wide scaling was deliberately avoided.
+OS scaling at 125% and 150% was **not tested**; altering the user's
+system-wide scaling was deliberately avoided. On **2026-10-25**, the project
+owner explicitly removed system-level 125%/150% scaling from the required
+release acceptance scope, retaining the completed packaged GUI and per-process
+Qt scaling checks. This is a **scope waiver**, not a PASS or a conclusion that
+all OS scaling issues are outside application responsibility.
 
 ### Qt offscreen visual and interaction regression (2026-10-24)
 
@@ -182,23 +186,25 @@ packaged EXE. They remain separate from native Windows evidence.
 
 | Scenario | Action and expected behavior | Native result |
 | --- | --- | --- |
-| Maximize | At 100%, 125% and 150% Windows display scale, maximize the app; title, toolbar, CRS fields, results and bottom actions are visible or reachable without overlap. | **PASS at actual OS 100% packaged EXE**; actual OS 125%/150% PENDING |
-| Half-screen | Snap to half the display (approximately 960 px wide on a 1920 px display); navigation reflows, no horizontal clipping, scrolling works, and dialogs remain on-screen. | **PASS at 100% packaged EXE main window**; Qt-process 125%/150% 960px button bounds PASS; actual OS scaling PENDING |
-| Font and language | Check Chinese and English labels at each scale; long CRS names, operation details, dropdown lists and buttons do not overlap or truncate essential meaning. | **PARTIAL**: packaged settings successfully select/persist English/Dark at Qt-process 150%; full visual inspection at OS 125%/150% PENDING |
+| Maximize | At the reviewed actual Windows 100% scale, maximize the app; verify toolbar, CRS fields, results and bottom actions. | **PASS at actual OS 100% packaged EXE**; 125%/150% OS-level tests **WAIVED by owner**, not PASS |
+| Half-screen | Snap to approximately 960px on the reviewed desktop; navigation reflows and actions remain reachable. | **PASS at OS 100% packaged EXE main window**; Qt-process 125%/150% 960px button bounds PASS; OS-level tests **WAIVED** |
+| Font and language | Check Chinese and English labels, dropdown lists and action controls at the reviewed scale and simulated Qt scaling. | **PARTIAL**: packaged settings successfully select/persist English/Dark at Qt-process 150%; OS-level 125%/150% **WAIVED** |
 | CRS picker | Search `EPSG:4326` and `EPSG:32650` by code and name, apply selections, inspect the operation information, and swap source/target. | **PARTIAL**: `EPSG:32650` search/apply PASS through packaged RC3 dialog at Qt-process 150%; full code/name/swap matrix PENDING |
 | Single conversion | With source `EPSG:4326`, target `EPSG:32650`, enter latitude `0`, longitude `117`, height `42`; expected Easting `500000`, Northing `0`, retained height `42` to the displayed precision. | **PASS**: source app target 32650; packaged EXE separately PASS for target 4978 |
 | Batch CSV | Import `id,lon,h,lat` with `A,117,42,0`; verify mapped columns, preview, progress, successful appended output fields, error-row handling, cancellation and no overwrite on invalid input. | **PARTIAL**: packaged RC3 mapped output with valid and invalid rows PASS; existing file preserved on invalid input PASS; cancellation and full progress inspection PENDING |
 | Settings | Change theme and language, save relevant projection/Helmert choices, close and reopen, and confirm values persist without affecting conversion correctness. | **PARTIAL**: packaged RC3 English/Dark preference files PASS at Qt-process 150%; projection UTM 50 apply PASS; Helmert open/cancel PASS; actual Helmert value edit and reopened packaged persistence PENDING |
 
-Record the Windows version, display resolution, actual OS scaling percentages,
+Record the Windows version, display resolution, actually tested OS scale,
 application build ZIP SHA-256, date, screenshots/recording, tester, and any
-failure reproduction steps. Do not convert `PENDING` to `PASS` from test-suite
-results alone.
+failure reproduction steps. Do not convert untested scenarios to `PASS` from
+Qt-process scaling or test-suite results alone.
 
 **Public release remains BLOCKED** pending exact remaining native-library
-build/patch provenance and a compliant corresponding-source distribution / LGPL
-independently built library-replacement route, 125%/150% real OS-DPI acceptance,
-and completion of the remaining partially exercised modal scenarios. A release
+build/patch provenance, a compliant corresponding-source distribution route,
+an independent LGPL-compatible library-replacement test, and completion or explicit
+disposition of the remaining partially exercised modal scenarios. OS-level
+125%/150% DPI testing is not a blocking gate per the owner's 2026-10-25
+decision; the scope limitation remains disclosed above. A release
 publisher must review these gates and separately
 authorize publication; the internal version choice alone is not that approval.
 
@@ -214,5 +220,7 @@ authorize publication; the internal version choice alone is not that approval.
   map preview, and a portable Windows directory with a CLI for scripted work.
 - Professional limitation: users must verify the CRS, area of use, datum
   transformation and accuracy required for their engineering application.
-- Delivery limitations until closed: complete native-library notices/source
-  access, real Windows visual acceptance, and final artifact/version/hash gate.
+- Delivery limitations until closed: native wheel build provenance, LGPL
+  source distribution/replacement, outstanding edge-case decisions and
+  separate authorization to publish. The internal artifact/version/hash gate
+  has already passed.

@@ -84,9 +84,12 @@ try {
         if ($copied -ne $replacement.NewHash) { throw "Copied replacement hash changed: $($replacement.Relative)" }
     }
     $uat = Join-Path $PSScriptRoot 'uat_windows_packaged.ps1'
+    $assertBindings = @($replacements | Where-Object {
+        $_.Relative -match '^(pyside6\.abi3\.dll|shiboken6\.abi3\.dll|PySide6/.+\.pyd|shiboken6/.+\.pyd)$'
+    }).Count -gt 0
     foreach ($scenario in @('inspect', 'crs', 'batch')) {
         Write-Output "RUNNING_ISOLATED_REPLACEMENT_UAT=$scenario"
-        & $uat -ExePath $exe -AssertQtModulePaths -Scenario $scenario -Scale 1.0 -WindowWidth 960 -WindowHeight 900
+        & $uat -ExePath $exe -AssertQtModulePaths -AssertBindingModulePaths:$assertBindings -Scenario $scenario -Scale 1.0 -WindowWidth 960 -WindowHeight 900
         if ($LASTEXITCODE -and $LASTEXITCODE -ne 0) { throw "UAT exited nonzero for $scenario" }
     }
     $succeeded = $true

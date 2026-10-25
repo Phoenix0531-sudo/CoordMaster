@@ -34,9 +34,14 @@ distributor's license terms. Do not treat the permission to link dynamically
 as a waiver of source or replacement obligations.
 
 The internal handoff also includes `DEPENDENCY_PROVENANCE_V050.md`,
-`RELEASE_CANDIDATE_REVIEW.md` and `RELEASE_NOTES_DRAFT.md`, so the receiving
+`INDEPENDENT_QT_PYSIDE_REBUILD_RC3.md`, `RELEASE_CANDIDATE_REVIEW.md` and
+`RELEASE_NOTES_DRAFT.md`, so the receiving
 reviewer can see both the completed GUI acceptance and the unresolved
 redistribution requirements. This set must not be treated as a public release.
+The attached `replacement-proof/qt-pyside-candidate/` directory holds
+eleven independently built binaries plus their build provenance. **Those
+candidate libraries are test evidence, not replacements to apply to the
+original pristine RC3 archive.**
 
 ## Library replacement procedure (Windows x64)
 
@@ -76,15 +81,26 @@ Official references:
 
 ## Acceptance and handoff boundary
 
-Source archives and their SHA-256 values have been verified; source-handoff
-packaging is an **internal preparation**. The current development host has
-not demonstrated a separately compiled ABI-compatible Qt/PySide replacement
-loading in RC3. The official PySide and pyproj wheels are identifiable by
-their hashes, but byte-identical upstream wheel/build provenance does not
-prove that every compiler flag and patch is known. See
-`docs/DEPENDENCY_PROVENANCE_V050.md` for the remaining audit details.
+Source archives and their SHA-256 values have been verified. On
+2026-10-25, MSVC independently compiled Qt 6.12.0 and PySide/Shiboken
+6.12.0 components from these original upstream archives, with **no source
+patches**. Eleven files, including the matched Windows platform plugin,
+were swapped into a temporary RC3 extraction; actual Windows native-GUI
+inspect, CRS selection and CSV batch scenarios **all passed**. Runtime
+module-path inspection also confirmed the replaced Qt and Python-binding
+libraries were actually loaded. See
+`docs/INDEPENDENT_QT_PYSIDE_REBUILD_RC3.md` for commands, hashes and the
+important partial-wheel-packaging limitation.
 
-**Do not label these pending steps PASS**. A future publisher must review
-source/build completeness, any distributor obligations, replacement evidence,
-and obtain explicit permission to publish or transmit. This document is a
-technical delivery procedure, not a legal compliance opinion.
+The published PySide COIN source recipe now identifies major official build
+flags and Windows Python 3.14.3. However, **the specific released wheel's
+fully resolved Qt configure arguments, external patch history and producer
+attestation remain unavailable**. Successful independent ABI-compatible
+substitution does not prove binary-identical reproducibility or that every
+upstream build-time change is known. See
+`docs/DEPENDENCY_PROVENANCE_V050.md` for the remaining audit.
+
+Internal handoff is ready; **external/public release remains a separate
+decision**, contingent on corresponding-source and license review and
+explicit distributor authorization. This document is an engineering
+delivery procedure, not legal advice.

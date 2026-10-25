@@ -5,6 +5,7 @@ param(
     [string]$Scenario = 'inspect',
     [string]$ExePath = '',
     [switch]$AssertQtModulePaths,
+    [switch]$AssertBindingModulePaths,
     [string]$ConfigDirectory = '',
     [ValidateRange(1.0, 2.0)]
     [double]$Scale = 1.0,
@@ -125,11 +126,14 @@ try {
     }
     if ($process.MainWindowHandle -eq [IntPtr]::Zero) { throw "Frozen app did not open a main window" }
     $mainWindow = $process.MainWindowHandle
-    if ($AssertQtModulePaths) {
+    if ($AssertQtModulePaths -or $AssertBindingModulePaths) {
         $expectedRoot = [System.IO.Path]::GetFullPath((Join-Path (Split-Path $exe -Parent) '_internal'))
         $expectedPrefix = $expectedRoot.TrimEnd([System.IO.Path]::DirectorySeparatorChar) +
             [System.IO.Path]::DirectorySeparatorChar
-        $modules = @(Get-Process -Id $process.Id -Module | Where-Object {
+        $loadedModules = @(Get-Process -Id $process.Id -Module)
+    }
+    if ($AssertQtModulePaths) {
+        $modules = @($loadedModules | Where-Object {
             $_.ModuleName -match '^Qt6(Core|Gui|Widgets|Network|Svg)\.dll$'
         })
         foreach ($requiredQt in @('Qt6Core.dll', 'Qt6Gui.dll', 'Qt6Widgets.dll')) {
@@ -145,6 +149,27 @@ try {
             Write-Output "PACKAGED_QT_MODULE_PATH=$actualPath"
         }
         Write-Output 'PACKAGED_QT_MODULE_PATHS_ISOLATED_PASS'
+    }
+    if ($AssertBindingModulePaths) {
+        $bindings = @{
+            'pyside6.abi3.dll' = 'pyside6.abi3.dll'
+            'shiboken6.abi3.dll' = 'shiboken6.abi3.dll'
+            'QtCore.pyd' = 'PySide6/QtCore.pyd'
+            'QtGui.pyd' = 'PySide6/QtGui.pyd'
+            'QtWidgets.pyd' = 'PySide6/QtWidgets.pyd'
+            'Shiboken.pyd' = 'shiboken6/Shiboken.pyd'
+        }
+        foreach ($name in @($bindings.Keys | Sort-Object)) {
+            $found = @($loadedModules | Where-Object { $_.ModuleName -ieq $name })
+            if ($found.Count -ne 1) { throw "Expected exactly one loaded binding module: $name; found $($found.Count)" }
+            $expected = [System.IO.Path]::GetFullPath((Join-Path $expectedRoot $bindings[$name]))
+            $actual = [System.IO.Path]::GetFullPath($found[0].FileName)
+            if (-not $actual.Equals($expected, [StringComparison]::OrdinalIgnoreCase)) {
+                throw "Binding module loaded from unexpected path: $name actual=$actual"
+            }
+            Write-Output "PACKAGED_BINDING_MODULE_PATH=$actual"
+        }
+        Write-Output 'PACKAGED_BINDING_MODULE_PATHS_ISOLATED_PASS'
     }
     if ($WindowWidth -gt 0 -and $WindowHeight -gt 0) {
         if (-not [CoordTestNative]::MoveWindow($mainWindow, 20, 20, $WindowWidth, $WindowHeight, $true)) {

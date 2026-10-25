@@ -44,6 +44,10 @@ $extras = @(
         Source = Join-Path $projectRoot 'docs/DEPENDENCY_PROVENANCE_V050.md'
     },
     @{
+        Name = 'INDEPENDENT_QT_PYSIDE_REBUILD_RC3.md'
+        Source = Join-Path $projectRoot 'docs/INDEPENDENT_QT_PYSIDE_REBUILD_RC3.md'
+    },
+    @{
         Name = 'RELEASE_CANDIDATE_REVIEW.md'
         Source = Join-Path $projectRoot 'docs/RELEASE_CANDIDATE_REVIEW.md'
     },

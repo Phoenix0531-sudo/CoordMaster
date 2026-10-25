@@ -41,8 +41,15 @@ provenance audit were collected in an **internal** handoff at
 `dist/handoff-v0.5.0-rc3-20261025/`. The immutable handoff is checked with
 `scripts/stage_release_handoff.ps1 -VerifyOnly` and needs no RC3 rebuild.
 See `docs/LGPL_SOURCE_DELIVERY_AND_REPLACEMENT.md` and
-`docs/DEPENDENCY_PROVENANCE_V050.md`. Independent replacement testing,
-wheel-specific build/patch provenance and publication approval remain open.
+`docs/DEPENDENCY_PROVENANCE_V050.md`. On 2026-10-25 the **independently
+compiled** Qt 6.12.0 and PySide/Shiboken 6.12.0 were substituted
+successfully in an isolated RC3 copy: **11 actual different-hash binaries**,
+including the matched qwindows platform plugin, passed native Windows
+GUI, CRS and batch tests. All replacement Qt and binding module paths
+were checked within the isolated executable directory. See
+`docs/INDEPENDENT_QT_PYSIDE_REBUILD_RC3.md`. **Exact upstream wheel
+producer CI inputs/patch attestation, license review and public
+publication approval remain separate open points.**
 
 The first v0.5.0 candidate (RC1) was **rejected** after inspection found
 unintended OpenSSL 3.5.5 DLLs resolved from a Hermes Git tool on `PATH`.
@@ -218,11 +225,12 @@ application build ZIP SHA-256, date, screenshots/recording, tester, and any
 failure reproduction steps. Do not convert untested scenarios to `PASS` from
 Qt-process scaling or test-suite results alone.
 
-**Public release remains BLOCKED** pending remaining native wheel/compiler
-build/patch provenance, review of the staged corresponding-source distribution
-route, an independently built LGPL-compatible library-replacement test, and
-completion or explicit disposition of the remaining CRS code/name/swap modal
-matrix. The batch-cancel and Helmert save/reopen checks are complete. OS-level
+**Public release remains BLOCKED** pending original producer's unverified
+full native wheel/compiler/patch provenance, review of corresponding-source
+distribution completeness, and completion or explicit disposition of the
+remaining CRS code/name/swap modal matrix. The **11-library independently
+built Qt/PySide replacement and native runtime test are now PASS**, as are
+the original RC3 batch-cancel and Helmert save/reopen tests. OS-level
 125%/150% DPI testing is not a blocking gate per the owner's 2026-10-25
 decision; the scope limitation remains disclosed above. A release
 publisher must review these gates and separately
@@ -240,7 +248,8 @@ authorize publication; the internal version choice alone is not that approval.
   map preview, and a portable Windows directory with a CLI for scripted work.
 - Professional limitation: users must verify the CRS, area of use, datum
   transformation and accuracy required for their engineering application.
-- Delivery limitations until closed: native wheel build provenance, LGPL
-  source distribution/replacement, outstanding edge-case decisions and
+- Delivery limitations until closed: remaining original native wheel build
+  attestation, LGPL external source-distribution/legal approval,
+  outstanding edge-case decisions and
   separate authorization to publish. The internal artifact/version/hash gate
   has already passed.

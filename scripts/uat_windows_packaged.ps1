@@ -1,8 +1,11 @@
 # Native UI smoke-test helper for an isolated copy of the frozen Windows app.
 # Posts mouse messages only to the test process; never moves the global cursor.
 param(
-    [ValidateSet('inspect', 'crs', 'batch', 'batch_invalid', 'settings', 'projection', 'datum')]
+    [ValidateSet('inspect', 'crs', 'batch', 'batch_invalid', 'batch_cancel', 'settings', 'projection', 'datum', 'datum_save', 'datum_reopen')]
     [string]$Scenario = 'inspect',
+    [string]$ExePath = '',
+    [switch]$AssertQtModulePaths,
+    [string]$ConfigDirectory = '',
     [ValidateRange(1.0, 2.0)]
     [double]$Scale = 1.0,
     [int]$WindowWidth = 0,
@@ -98,9 +101,14 @@ function Click-OwnProcessElement($processId, $element) {
 }
 
 $projectRoot = Split-Path $PSScriptRoot -Parent
-$exe = Join-Path $projectRoot 'dist/CoordMaster/CoordMaster.exe'
+$exe = if ($ExePath) { [System.IO.Path]::GetFullPath($ExePath) } else {
+    Join-Path $projectRoot 'dist/CoordMaster/CoordMaster.exe'
+}
 if (-not (Test-Path -LiteralPath $exe -PathType Leaf)) { throw "Executable not found: $exe" }
-$tempDir = Join-Path ([System.IO.Path]::GetTempPath()) ("CoordMaster-Native-UAT-" + [guid]::NewGuid().ToString('N'))
+$ownConfig = -not $ConfigDirectory
+$tempDir = if ($ConfigDirectory) { [System.IO.Path]::GetFullPath($ConfigDirectory) } else {
+    Join-Path ([System.IO.Path]::GetTempPath()) ("CoordMaster-Native-UAT-" + [guid]::NewGuid().ToString('N'))
+}
 [System.IO.Directory]::CreateDirectory($tempDir) | Out-Null
 $oldConfig = $env:COORDMASTER_CONFIG_DIR
 $oldScale = $env:QT_SCALE_FACTOR
@@ -117,6 +125,27 @@ try {
     }
     if ($process.MainWindowHandle -eq [IntPtr]::Zero) { throw "Frozen app did not open a main window" }
     $mainWindow = $process.MainWindowHandle
+    if ($AssertQtModulePaths) {
+        $expectedRoot = [System.IO.Path]::GetFullPath((Join-Path (Split-Path $exe -Parent) '_internal'))
+        $expectedPrefix = $expectedRoot.TrimEnd([System.IO.Path]::DirectorySeparatorChar) +
+            [System.IO.Path]::DirectorySeparatorChar
+        $modules = @(Get-Process -Id $process.Id -Module | Where-Object {
+            $_.ModuleName -match '^Qt6(Core|Gui|Widgets|Network|Svg)\.dll$'
+        })
+        foreach ($requiredQt in @('Qt6Core.dll', 'Qt6Gui.dll', 'Qt6Widgets.dll')) {
+            if (-not @($modules | Where-Object { $_.ModuleName -ieq $requiredQt }).Count) {
+                throw "Expected Qt runtime module not loaded: $requiredQt"
+            }
+        }
+        foreach ($module in $modules) {
+            $actualPath = [System.IO.Path]::GetFullPath($module.FileName)
+            if (-not $actualPath.StartsWith($expectedPrefix, [StringComparison]::OrdinalIgnoreCase)) {
+                throw "Qt module loaded outside the isolated EXE tree: $actualPath"
+            }
+            Write-Output "PACKAGED_QT_MODULE_PATH=$actualPath"
+        }
+        Write-Output 'PACKAGED_QT_MODULE_PATHS_ISOLATED_PASS'
+    }
     if ($WindowWidth -gt 0 -and $WindowHeight -gt 0) {
         if (-not [CoordTestNative]::MoveWindow($mainWindow, 20, 20, $WindowWidth, $WindowHeight, $true)) {
             throw "Could not resize the isolated packaged test window"
@@ -148,9 +177,12 @@ try {
             'crs' { 'EPSG:4326' }
             'batch' { '批量' }
             'batch_invalid' { '批量' }
+            'batch_cancel' { '批量' }
             'settings' { '设置' }
             'projection' { '设置' }
             'datum' { '设置' }
+            'datum_save' { '设置' }
+            'datum_reopen' { '设置' }
         }
         $choice = $buttons | Where-Object { $_.Current.Name -like "*$pattern*" } | Select-Object -First 1
         if (-not $choice) { throw "Cannot find the $Scenario button" }
@@ -189,7 +221,7 @@ try {
         $dialogRoot = [System.Windows.Automation.AutomationElement]::FromHandle($dialogWindow)
         $allControls = $dialogRoot.FindAll([System.Windows.Automation.TreeScope]::Descendants,
             [System.Windows.Automation.Condition]::TrueCondition)
-        if ($Scenario -in @('projection', 'datum')) {
+        if ($Scenario -in @('projection', 'datum', 'datum_save', 'datum_reopen')) {
             $subDialogButtonName = if ($Scenario -eq 'projection') { '投影参数' } else { '基准转换参数' }
             $openSubDialog = @(Get-Buttons $dialogWindow | Where-Object {
                 $_.Current.Name -like "*$subDialogButtonName*"
@@ -211,6 +243,15 @@ try {
             foreach ($subButton in $subButtons) {
                 Write-Output "SUBDIALOG_BUTTON=$($subButton.Current.Name)"
             }
+            if ($Scenario -in @('datum', 'datum_save', 'datum_reopen')) {
+                $subControls = $subRoot.FindAll([System.Windows.Automation.TreeScope]::Descendants,
+                    [System.Windows.Automation.Condition]::TrueCondition)
+                foreach ($ctrl in $subControls) {
+                    $type = $ctrl.Current.ControlType.ProgrammaticName
+                    $patterns = @($ctrl.GetSupportedPatterns() | ForEach-Object { $_.ProgrammaticName })
+                    Write-Output "HELMERT_CONTROL=$type :: $($ctrl.Current.Name) :: $($patterns -join ',')"
+                }
+            }
             if ($Scenario -eq 'projection') {
                 $apply = @($subButtons | Where-Object { $_.Current.Name -like '*应用并关闭*' }) |
                     Select-Object -First 1
@@ -222,12 +263,116 @@ try {
                 })
                 if ($applied.Count -ne 1) { throw 'Packaged projection default zone 50 was not applied' }
                 Write-Output 'PACKAGED_PROJECTION_SETTINGS_APPLY_UTM50_PASS'
-            } else {
+            } elseif ($Scenario -eq 'datum') {
                 $cancel = @($subButtons | Where-Object { $_.Current.Name -eq '取消' }) |
                     Select-Object -First 1
                 if (-not $cancel) { throw 'Packaged Helmert Cancel action is missing' }
                 Click-OwnWindowButton $subWindow $cancel
                 Write-Output 'PACKAGED_HELMERT_SETTINGS_OPEN_CANCEL_PASS'
+            } elseif ($Scenario -eq 'datum_save') {
+                $values = @{
+                    'dx (m)' = 12.25; 'dy (m)' = -4.5; 'dz (m)' = 0.125
+                    'rx (arcsec)' = 0.0005; 'ry (arcsec)' = -0.0002
+                    'rz (arcsec)' = 0.002; 's (ppm)' = 0.75
+                }
+                foreach ($name in $values.Keys) {
+                    $spin = @($subControls | Where-Object {
+                        $_.Current.ControlType -eq [System.Windows.Automation.ControlType]::Spinner -and
+                        $_.Current.Name -eq $name
+                    }) | Select-Object -First 1
+                    if (-not $spin) { throw "Packaged Helmert spinbox missing: $name" }
+                    $spin.GetCurrentPattern([System.Windows.Automation.RangeValuePattern]::Pattern).SetValue([double]$values[$name])
+                }
+                $enable = @($subControls | Where-Object {
+                    $_.Current.ControlType -eq [System.Windows.Automation.ControlType]::CheckBox -and
+                    $_.Current.Name -like '*启用手动七参数*'
+                }) | Select-Object -First 1
+                if (-not $enable) { throw 'Packaged manual Helmert enable checkbox missing' }
+                $toggle = $enable.GetCurrentPattern([System.Windows.Automation.TogglePattern]::Pattern)
+                if ($toggle.Current.ToggleState -ne [System.Windows.Automation.ToggleState]::On) { $toggle.Toggle() }
+                $save = @($subButtons | Where-Object { $_.Current.Name -eq '保存并应用' }) | Select-Object -First 1
+                if (-not $save) { throw 'Packaged Helmert save button missing' }
+                Click-OwnWindowButton $subWindow $save
+                $saved = Join-Path $tempDir 'manual_operation.json'
+                for ($attempt = 0; $attempt -lt 40; $attempt++) {
+                    if (Test-Path -LiteralPath $saved -PathType Leaf) { break }
+                    Start-Sleep -Milliseconds 150
+                }
+                if (-not (Test-Path -LiteralPath $saved -PathType Leaf)) {
+                    throw 'Packaged Helmert save did not create isolated manual_operation.json'
+                }
+                $spec = Get-Content -LiteralPath $saved -Raw | ConvertFrom-Json
+                foreach ($name in $values.Keys) {
+                    $key = $name.Split(' ')[0]
+                    if ([math]::Abs([double]$spec.$key - [double]$values[$name]) -gt 0.0000001) {
+                        throw "Persisted Helmert value differs: $key"
+                    }
+                }
+                if ($spec.direction -ne 'forward' -or $spec.convention -ne 'position_vector') {
+                    throw 'Persisted Helmert direction/convention mismatch'
+                }
+                Write-Output 'PACKAGED_HELMERT_VALUES_SAVED_JSON_PASS'
+                $entryAgain = @((Get-Buttons $dialogWindow) | Where-Object {
+                    $_.Current.Name -like '*基准转换参数*'
+                }) | Select-Object -First 1
+                if (-not $entryAgain) { throw 'Could not reopen Helmert editor' }
+                Click-OwnWindowButton $dialogWindow $entryAgain
+                $reopenWindow = [IntPtr]::Zero
+                for ($attempt = 0; $attempt -lt 40; $attempt++) {
+                    Start-Sleep -Milliseconds 150
+                    $candidate = @([CoordTestNative]::VisibleWindows([uint32]$process.Id) |
+                        Where-Object { $_ -ne $mainWindow -and $_ -ne $dialogWindow })
+                    if ($candidate.Count -eq 1) { $reopenWindow = $candidate[0]; break }
+                }
+                if ($reopenWindow -eq [IntPtr]::Zero) { throw 'Helmert editor did not reopen' }
+                $reopened = [System.Windows.Automation.AutomationElement]::FromHandle($reopenWindow)
+                $reopenControls = $reopened.FindAll([System.Windows.Automation.TreeScope]::Descendants,
+                    [System.Windows.Automation.Condition]::TrueCondition)
+                foreach ($name in $values.Keys) {
+                    $spin = @($reopenControls | Where-Object {
+                        $_.Current.ControlType -eq [System.Windows.Automation.ControlType]::Spinner -and
+                        $_.Current.Name -eq $name
+                    }) | Select-Object -First 1
+                    if (-not $spin) { throw "Reopened Helmert spinbox missing: $name" }
+                    $actual = $spin.GetCurrentPattern([System.Windows.Automation.RangeValuePattern]::Pattern).Current.Value
+                    if ([math]::Abs($actual - [double]$values[$name]) -gt 0.0000001) {
+                        throw "Reopened Helmert value differs: $name actual=$actual"
+                    }
+                }
+                Write-Output 'PACKAGED_HELMERT_REOPEN_VALUES_PASS'
+                $closeAgain = @(Get-Buttons $reopenWindow | Where-Object { $_.Current.Name -eq '取消' }) |
+                    Select-Object -First 1
+                Click-OwnWindowButton $reopenWindow $closeAgain
+            } else {
+                $expectedValues = @{
+                    'dx (m)' = 12.25; 'dy (m)' = -4.5; 'dz (m)' = 0.125
+                    'rx (arcsec)' = 0.0005; 'ry (arcsec)' = -0.0002
+                    'rz (arcsec)' = 0.002; 's (ppm)' = 0.75
+                }
+                foreach ($name in $expectedValues.Keys) {
+                    $spin = @($subControls | Where-Object {
+                        $_.Current.ControlType -eq [System.Windows.Automation.ControlType]::Spinner -and
+                        $_.Current.Name -eq $name
+                    }) | Select-Object -First 1
+                    if (-not $spin) { throw "Restarted Helmert spinbox missing: $name" }
+                    $value = $spin.GetCurrentPattern([System.Windows.Automation.RangeValuePattern]::Pattern).Current.Value
+                    if ([math]::Abs($value - [double]$expectedValues[$name]) -gt 0.0000001) {
+                        throw "Restarted Helmert value differs: $name actual=$value"
+                    }
+                }
+                $enabled = @($subControls | Where-Object {
+                    $_.Current.ControlType -eq [System.Windows.Automation.ControlType]::CheckBox -and
+                    $_.Current.Name -like '*启用手动七参数*'
+                }) | Select-Object -First 1
+                if (-not $enabled) { throw 'Restarted Helmert enable checkbox is missing' }
+                $toggle = $enabled.GetCurrentPattern([System.Windows.Automation.TogglePattern]::Pattern)
+                if ($toggle.Current.ToggleState -ne [System.Windows.Automation.ToggleState]::Off) {
+                    throw 'Saved Helmert parameters must not silently enable manual mode at startup'
+                }
+                $close = @($subButtons | Where-Object { $_.Current.Name -eq '取消' }) |
+                    Select-Object -First 1
+                Click-OwnWindowButton $subWindow $close
+                Write-Output 'PACKAGED_HELMERT_FRESH_PROCESS_READBACK_PASS_MANUAL_MODE_OFF'
             }
         }
         if ($Scenario -eq 'crs') {
@@ -310,6 +455,63 @@ try {
             }
             Write-Output "PACKAGED_BATCH_INVALID_INPUT_NO_OVERWRITE_PASS"
         }
+        if ($Scenario -eq 'batch_cancel') {
+            $inputFile = Join-Path $tempDir 'large-input.csv'
+            $outputFile = Join-Path $tempDir 'existing-output.csv'
+            $sentinel = "unchanged original output, even if conversion is cancelled`r`n"
+            [System.IO.File]::WriteAllText($outputFile, $sentinel, [System.Text.Encoding]::ASCII)
+            $writer = [System.IO.StreamWriter]::new($inputFile, $false, [System.Text.UTF8Encoding]::new($false))
+            try {
+                $writer.WriteLine('id,lon,h,lat')
+                for ($index = 0; $index -lt 250000; $index++) {
+                    $writer.WriteLine("P$index,117,42,0")
+                }
+            } finally { $writer.Dispose() }
+            $edits = @($allControls | Where-Object {
+                $_.Current.ControlType -eq [System.Windows.Automation.ControlType]::Edit
+            })
+            if ($edits.Count -ne 2) { throw 'Expected two CSV file path edits in packaged batch dialog' }
+            $edits[0].GetCurrentPattern([System.Windows.Automation.ValuePattern]::Pattern).SetValue($inputFile)
+            Start-Sleep -Milliseconds 600
+            $edits[1].GetCurrentPattern([System.Windows.Automation.ValuePattern]::Pattern).SetValue($outputFile)
+            $convert = @(Get-Buttons $dialogWindow | Where-Object { $_.Current.Name -like '*开始转换*' }) |
+                Select-Object -First 1
+            Click-OwnWindowButton $dialogWindow $convert
+            $progress = @($allControls | Where-Object {
+                $_.Current.ControlType -eq [System.Windows.Automation.ControlType]::ProgressBar
+            }) | Select-Object -First 1
+            if (-not $progress) { throw 'Packaged batch progress bar missing' }
+            $range = $progress.GetCurrentPattern([System.Windows.Automation.RangeValuePattern]::Pattern)
+            $progressSeen = $false
+            for ($attempt = 0; $attempt -lt 150; $attempt++) {
+                Start-Sleep -Milliseconds 100
+                if ($range.Current.Value -gt 512) { $progressSeen = $true; break }
+            }
+            if (-not $progressSeen) { throw 'Batch did not reach conversion progress before cancel test' }
+            $cancel = @(Get-Buttons $dialogWindow | Where-Object { $_.Current.Name -like '*取消任务*' }) |
+                Select-Object -First 1
+            if (-not $cancel -or -not $cancel.Current.IsEnabled) { throw 'Packaged batch Cancel task is unavailable' }
+            Write-Output "PACKAGED_BATCH_PROGRESS_BEFORE_CANCEL=$($range.Current.Value)"
+            Click-OwnWindowButton $dialogWindow $cancel
+            for ($attempt = 0; $attempt -lt 100; $attempt++) {
+                Start-Sleep -Milliseconds 150
+                $convert = @(Get-Buttons $dialogWindow | Where-Object { $_.Current.Name -like '*开始转换*' }) |
+                    Select-Object -First 1
+                if ($convert.Current.IsEnabled) { break }
+            }
+            if (-not $convert.Current.IsEnabled) { throw 'Cancelled batch worker did not finish promptly' }
+            $actual = [System.IO.File]::ReadAllText($outputFile, [System.Text.Encoding]::ASCII)
+            if ($actual -ne $sentinel) { throw 'Cancelled packaged batch overwrote the existing output file' }
+            $leftovers = @(Get-ChildItem -LiteralPath $tempDir -Filter '.existing-output.csv.*.tmp')
+            if ($leftovers.Count -ne 0) { throw 'Cancelled packaged batch left intermediate output files' }
+            $status = @($dialogRoot.FindAll([System.Windows.Automation.TreeScope]::Descendants,
+                [System.Windows.Automation.Condition]::TrueCondition) | Where-Object {
+                    $_.Current.ControlType -eq [System.Windows.Automation.ControlType]::Text -and
+                    $_.Current.Name -match '取消|cancel'
+                })
+            if ($status.Count -eq 0) { throw 'Cancelled packaged batch has no cancellation status in its dialog' }
+            Write-Output 'PACKAGED_BATCH_INFLIGHT_CANCEL_ATOMIC_PASS'
+        }
         if ($Scenario -eq 'settings') {
             $combos = @($allControls | Where-Object {
                 $_.Current.ControlType -eq [System.Windows.Automation.ControlType]::ComboBox
@@ -367,5 +569,7 @@ try {
 } finally {
     $process.Refresh()
     if (-not $process.HasExited) { Stop-Process -Id $process.Id -Force }
-    if ([System.IO.Directory]::Exists($tempDir)) { [System.IO.Directory]::Delete($tempDir, $true) }
+    if ($ownConfig -and [System.IO.Directory]::Exists($tempDir)) {
+        [System.IO.Directory]::Delete($tempDir, $true)
+    }
 }

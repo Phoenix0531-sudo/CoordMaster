@@ -19,7 +19,12 @@ automation additionally passed `EPSG:32650` CRS selection, mapped CSV
 success/error handling, no overwrite on an invalid input file, and persisted
 English/Dark settings in a 960px window under simulated **Qt-process 150%**
 scaling. Projection UTM zone 50 apply and the Helmert settings open/cancel
-path were also exercised. The full source regression suite passed
+path were also exercised. On 2026-10-25 the original hash-pinned RC3 ZIP
+was extracted and its GUI passed an in-flight 250,000-row CSV cancellation
+without changing an existing output file or leaving temporary output.
+The same frozen executable saved seven Helmert values and restored them
+on dialog reopen and after a fresh process start; the manual transformation
+mode was not silently enabled. The full source regression suite passed
 **223 tests** (2 deprecation warnings). Native-window screenshots are retained
 locally in `dist/uat-evidence-v0.5.0/`. This is **not** a substitute for
 **125%/150% actual Windows scaling**: the owner removed those OS-level tests
@@ -56,15 +61,17 @@ currently unsigned. Initial launch may trigger a Windows reputation warning.
 ## Before public publication
 
 - Version metadata, the new ZIP and checksum: **verified for internal RC3**.
-- Official matching Qt/PySide source archives are already held locally with
-  verified hashes, separately from the EXE ZIP. Finish distributor-controlled
-  LGPL source delivery and independent library-replacement testing, plus
-  outstanding wheel build/patch provenance. See `THIRD_PARTY_NOTICES.txt` and
-  `licenses/SOURCE_ACCESS.md` inside the candidate package.
+- An **internal** LGPL handoff with the exact RC3, verified Qt/PySide source
+  archives, checksums, replacement instructions and build provenance audit
+  is staged at `dist/handoff-v0.5.0-rc3-20261025/`. Distributor-controlled
+  external delivery, outstanding wheel build/patch provenance and an
+  independent DLL replacement acceptance still require review. See
+  `docs/LGPL_SOURCE_DELIVERY_AND_REPLACEMENT.md` and
+  `docs/DEPENDENCY_PROVENANCE_V050.md`, alongside the bundled notices.
 - OS-level **125%/150% scaling** is explicitly **out of this release's test
-  scope by owner decision** (not a PASS). Complete the remaining full modal
-  CRS/code/name/swap matrix, batch cancellation and Helmert value-edit/reopen
-  behavior, or document their explicit release disposition.
+  scope by owner decision** (not a PASS). The remaining full modal
+  CRS/code/name/swap matrix is still incomplete. Batch cancellation and
+  Helmert value-edit/save/fresh-reopen are verified on the frozen RC3 build.
 - Keep this candidate and release notes internal until source-access and GUI
   gates are closed and public publication is separately authorized.
 

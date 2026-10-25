@@ -35,6 +35,15 @@ reverified by `scripts/prepare_lgpl_source_bundle.ps1 -VerifyOnly`; both
 files matched their pinned sizes and SHA-256 values. That prepares local
 source retention, **not yet public corresponding-source delivery**.
 
+On 2026-10-25, the original RC3 ZIP, checksum sidecar, both LGPL source
+archives, source checksums, replacement instructions and native build
+provenance audit were collected in an **internal** handoff at
+`dist/handoff-v0.5.0-rc3-20261025/`. The immutable handoff is checked with
+`scripts/stage_release_handoff.ps1 -VerifyOnly` and needs no RC3 rebuild.
+See `docs/LGPL_SOURCE_DELIVERY_AND_REPLACEMENT.md` and
+`docs/DEPENDENCY_PROVENANCE_V050.md`. Independent replacement testing,
+wheel-specific build/patch provenance and publication approval remain open.
+
 The first v0.5.0 candidate (RC1) was **rejected** after inspection found
 unintended OpenSSL 3.5.5 DLLs resolved from a Hermes Git tool on `PATH`.
 The build now explicitly pins OpenSSL DLL collection to managed CPython and
@@ -129,7 +138,17 @@ own PID:
 - Its nested projection dialog accepted the default UTM zone 50 and changed
   the application's target CRS to `EPSG:32650`; the nested manual Helmert
   dialog opened with Save/Cancel actions and was canceled without changing
-  any transformation parameters.
+  any transformation parameters. Subsequently the **RC3 ZIP-extracted**
+  executable saved all seven manually edited Helmert parameters, verified
+  `manual_operation.json`, and restored them both on dialog reopen and after
+  a **fresh executable process**. Manual enable is deliberately off on a
+  fresh launch, even when the parameters themselves were saved.
+- `scripts/uat_windows_rc3_archive.ps1` hash-checked and extracted the
+  **unchanged original RC3 ZIP** into an isolated temporary directory. The
+  native GUI canceled a **250,000-row CSV** during progress; a preexisting
+  output sentinel stayed byte-identical and no temporary output remained.
+  All three scenarios (cancel, Helmert save, fresh-process readback) passed,
+  with Qt6Core/Gui/Widgets loaded from this executable's `_internal` folder.
 - Original native-window PNG evidence was captured by
   `scripts/capture_windows_packaged.ps1` under
   `dist/uat-evidence-v0.5.0/` for 1440×900 Qt-process 100% and 960×900
@@ -191,18 +210,19 @@ packaged EXE. They remain separate from native Windows evidence.
 | Font and language | Check Chinese and English labels, dropdown lists and action controls at the reviewed scale and simulated Qt scaling. | **PARTIAL**: packaged settings successfully select/persist English/Dark at Qt-process 150%; OS-level 125%/150% **WAIVED** |
 | CRS picker | Search `EPSG:4326` and `EPSG:32650` by code and name, apply selections, inspect the operation information, and swap source/target. | **PARTIAL**: `EPSG:32650` search/apply PASS through packaged RC3 dialog at Qt-process 150%; full code/name/swap matrix PENDING |
 | Single conversion | With source `EPSG:4326`, target `EPSG:32650`, enter latitude `0`, longitude `117`, height `42`; expected Easting `500000`, Northing `0`, retained height `42` to the displayed precision. | **PASS**: source app target 32650; packaged EXE separately PASS for target 4978 |
-| Batch CSV | Import `id,lon,h,lat` with `A,117,42,0`; verify mapped columns, preview, progress, successful appended output fields, error-row handling, cancellation and no overwrite on invalid input. | **PARTIAL**: packaged RC3 mapped output with valid and invalid rows PASS; existing file preserved on invalid input PASS; cancellation and full progress inspection PENDING |
-| Settings | Change theme and language, save relevant projection/Helmert choices, close and reopen, and confirm values persist without affecting conversion correctness. | **PARTIAL**: packaged RC3 English/Dark preference files PASS at Qt-process 150%; projection UTM 50 apply PASS; Helmert open/cancel PASS; actual Helmert value edit and reopened packaged persistence PENDING |
+| Batch CSV | Import `id,lon,h,lat` with `A,117,42,0`; verify mapped columns, preview, progress, successful appended output fields, error-row handling, cancellation and no overwrite on invalid input. | **PASS for exercised operations**: packaged RC3 mapped valid/error rows; invalid input preserved output; real extracted RC3 GUI canceled an in-flight 250,000-row batch without changing existing output or leaving temporary output. |
+| Settings | Change theme and language, save relevant projection/Helmert choices, close and reopen, and confirm values persist without affecting conversion correctness. | **PASS for exercised operations**: packaged RC3 English/Dark files and UTM 50 apply; real extracted RC3 GUI saved all seven Helmert values and restored them same-process and fresh-process, with manual enable deliberately off after restart. |
 
 Record the Windows version, display resolution, actually tested OS scale,
 application build ZIP SHA-256, date, screenshots/recording, tester, and any
 failure reproduction steps. Do not convert untested scenarios to `PASS` from
 Qt-process scaling or test-suite results alone.
 
-**Public release remains BLOCKED** pending exact remaining native-library
-build/patch provenance, a compliant corresponding-source distribution route,
-an independent LGPL-compatible library-replacement test, and completion or explicit
-disposition of the remaining partially exercised modal scenarios. OS-level
+**Public release remains BLOCKED** pending remaining native wheel/compiler
+build/patch provenance, review of the staged corresponding-source distribution
+route, an independently built LGPL-compatible library-replacement test, and
+completion or explicit disposition of the remaining CRS code/name/swap modal
+matrix. The batch-cancel and Helmert save/reopen checks are complete. OS-level
 125%/150% DPI testing is not a blocking gate per the owner's 2026-10-25
 decision; the scope limitation remains disclosed above. A release
 publisher must review these gates and separately

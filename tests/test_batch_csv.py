@@ -372,20 +372,13 @@ def test_batch_dialog_converts_beijing_geodetic_to_utm_south(tmp_path, mainwindo
         assert y > 10_000_000, y
 
 
-def test_batch_dialog_same_crs_identity(tmp_path, mainwindow, monkeypatch):
+def test_batch_dialog_same_crs_identity(tmp_path, mainwindow):
     """An explicitly requested identical CRS conversion preserves coordinates."""
     import batch_dialog
 
     in_csv = tmp_path / "in.csv"
     out_csv = tmp_path / "out.csv"
     in_csv.write_text("1,2,3\n4,5,6\n", encoding="utf-8")
-
-    seen = {}
-    monkeypatch.setattr(
-        batch_dialog.QMessageBox,
-        "information",
-        lambda parent, title, text, *a, **kw: seen.update(title=title, text=text),
-    )
 
     dlg = batch_dialog.BatchDialog(mainwindow.signals)
     dlg.output_mode.setCurrentIndex(1)  # Explicit legacy export contract.
@@ -401,5 +394,6 @@ def test_batch_dialog_same_crs_identity(tmp_path, mainwindow, monkeypatch):
     assert out_csv.read_text().splitlines() == [
         "1.000000,2.000000,3.000000", "4.000000,5.000000,6.000000"
     ]
-    assert seen.get("title") == "完成", seen
+    assert "成功 2" in dlg.status_label.text()
+    assert dlg.status_label.toolTip() == str(out_csv)
     dlg.close()

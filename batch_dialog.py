@@ -28,7 +28,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
-from csv_io import atomic_csv_output
+from csv_io import atomic_csv_output, ensure_distinct_paths
 
 # 主面板 source/target kind 下拉的固定项顺序（与 stackedWidget_1/2 的页索引语义对齐：
 # 0=ECEF, 1=geodetic, 2=plane）。下拉 value 是 kind 字符串, 不是显示文字。
@@ -222,7 +222,7 @@ class BatchDialog(QDialog):
         self.manual_operation = dict(operation) if operation is not None else None
         self.setWindowTitle("批量 CSV 坐标转换")
         self.setMinimumWidth(600)
-        self.resize(780, 610)
+        self.resize(780, 800)
         self._build_ui()
         self.crs_mode = parent is not None and hasattr(parent, "source_crs")
         if self.crs_mode:
@@ -328,7 +328,7 @@ class BatchDialog(QDialog):
         file_row2.addWidget(btn_pick_output)
         layout.addLayout(file_row2)
 
-        preview_group = QGroupBox(self.text("数据预览（前 8 行）", "Data preview (first 8 rows)"), self)
+        preview_group = QGroupBox(self.text("原始 CSV 预览（前 8 行，含首行）", "Raw CSV preview (first 8 rows, including first row)"), self)
         preview_group.setObjectName("batchPreviewGroup")
         preview_layout = QVBoxLayout(preview_group)
         self.preview = QTableWidget(0, 0, self)
@@ -337,10 +337,9 @@ class BatchDialog(QDialog):
         self.preview.horizontalHeader().setStretchLastSection(True)
         self.preview.horizontalHeader().setDefaultSectionSize(150)
         self.preview.setAlternatingRowColors(True)
-        self.preview.setMinimumHeight(135)
+        self.preview.setMinimumHeight(170)
         self.preview.setEditTriggers(QTableWidget.NoEditTriggers)
         preview_layout.addWidget(self.preview)
-        layout.addWidget(preview_group, 1)
 
         mapping_group = QGroupBox(self.text("坐标列映射", "Coordinate column mapping"), self)
         mapping_group.setObjectName("batchMappingGroup")
@@ -363,7 +362,12 @@ class BatchDialog(QDialog):
             mapping.addLayout(column, 1)
         mapping_layout.addLayout(mapping)
         layout.addWidget(mapping_group)
+        layout.addWidget(preview_group, 1)
         self.input_path_edit.textChanged.connect(self._preview_input)
+        self.input_path_edit.textChanged.connect(self.input_path_edit.setToolTip)
+        self.output_path_edit.textChanged.connect(self.output_path_edit.setToolTip)
+        btn_pick_input.setMinimumWidth(130)
+        btn_pick_output.setMinimumWidth(130)
         self._preview_path = None
 
         self.output_mode = QComboBox(self)
@@ -522,6 +526,23 @@ class BatchDialog(QDialog):
         if not out_path:
             QMessageBox.warning(self, self.text("输出", "Output"), self.text("请指定输出 CSV 路径。", "Choose an output CSV path."))
             return
+        try:
+            ensure_distinct_paths(in_path, out_path)
+        except (OSError, ValueError) as exc:
+            self.status_label.setText(self.text(
+                '输入与输出不能是同一个文件。', 'Input and output must be different files.'))
+            self.output_path_edit.setFocus()
+            self.output_path_edit.setToolTip(str(exc))
+            return
+        if os.path.isfile(out_path):
+            answer = QMessageBox.question(
+                self, self.text('确认替换', 'Confirm replacement'),
+                self.text('输出文件已存在。转换成功后替换它？',
+                          'The output file exists. Replace it only after a successful conversion?'),
+                QMessageBox.Yes | QMessageBox.No, QMessageBox.No,
+            )
+            if answer != QMessageBox.Yes:
+                return
 
         src_kind = self.src_kind_combo.currentData()
         tgt_kind = self.tgt_kind_combo.currentData()
@@ -607,8 +628,4 @@ class BatchDialog(QDialog):
             f"Success {converted} · Failed {stats['failed']} · Blank {stats['blank']} · Header {stats['header']}")
         summary += self.text('（坏行保留）', ' (invalid rows retained)') if self.worker.append else self.text('（坏行跳过）', ' (invalid rows skipped)')
         self.status_label.setText(f'{summary}\n{out_path}')
-        QMessageBox.information(
-            self,
-            self.text("完成", "Complete"),
-            f'{summary}\n{out_path}',
-        )
+        self.status_label.setToolTip(out_path)

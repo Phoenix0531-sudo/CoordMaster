@@ -54,6 +54,11 @@ def test_batch_column_mapping(tmp_path, monkeypatch):
         dialog.input_path_edit.setText(str(source))
         dialog.output_path_edit.setText(str(output))
         assert dialog.preview.rowCount() == 2
+        assert dialog.header_check.isChecked()
+        assert [dialog.preview.item(0, col).text() for col in range(4)] == ['id', 'lon', 'h', 'lat']
+        dialog.header_check.setChecked(False)
+        assert dialog.preview.item(0, 0).text() == 'id'
+        dialog.header_check.setChecked(True)
         assert tuple(combo.currentData() for combo in dialog.column_combos) == (3, 1, 2)
         dialog._run()
         locked = (dialog.input_path_edit, dialog.output_path_edit,
@@ -75,6 +80,52 @@ def test_batch_column_mapping(tmp_path, monkeypatch):
         window.close()
 
 
+def test_batch_rejects_same_input_output_before_worker(tmp_path):
+    from batch_dialog import BatchDialog
+    app = QApplication.instance() or QApplication([])
+    window = MainWindow()
+    dialog = BatchDialog(window.signals, window)
+    source = tmp_path / 'source.csv'
+    source.write_text('id,lon,h,lat\nA,117,42,0\n', encoding='utf-8')
+    try:
+        dialog.input_path_edit.setText(str(source))
+        dialog.output_path_edit.setText(str(source))
+        dialog._run()
+        assert not hasattr(dialog, 'worker')
+        assert '同一个文件' in dialog.status_label.text()
+        assert source.read_text(encoding='utf-8') == 'id,lon,h,lat\nA,117,42,0\n'
+    finally:
+        dialog.close()
+        window.close()
+        app.processEvents()
+
+
+def test_crs_picker_keyboard_selection_and_escape():
+    from PySide6.QtCore import Qt
+    from PySide6.QtTest import QTest
+    from PySide6.QtWidgets import QDialog
+
+    from crs_dialog import CrsDialog
+    app = QApplication.instance() or QApplication([])
+    dialog = CrsDialog()
+    dialog.show()
+    try:
+        dialog.search.setText('32650')
+        dialog.find_crs()
+        dialog.results.setFocus()
+        QTest.keyClick(dialog.results, Qt.Key_Return)
+        app.processEvents()
+        assert dialog.result() == QDialog.DialogCode.Accepted
+        assert dialog.selected_crs == 'EPSG:32650'
+        cancelled = CrsDialog()
+        cancelled.show()
+        QTest.keyClick(cancelled, Qt.Key_Escape)
+        app.processEvents()
+        assert cancelled.result() == QDialog.DialogCode.Rejected
+    finally:
+        dialog.close()
+
+
 def test_crs_picker_numeric_search():
     from crs_dialog import CrsDialog
     app = QApplication.instance() or QApplication([])
@@ -82,16 +133,19 @@ def test_crs_picker_numeric_search():
     try:
         dialog.search.setText("32650")
         dialog.find_crs()
-        assert dialog.results.count() == 1
-        assert "UTM zone 50N" in dialog.results.item(0).text()
+        assert dialog.results.topLevelItemCount() == 1
+        assert "UTM zone 50N" in dialog.results.topLevelItem(0).text(1)
         assert dialog._catalog is None
+        assert dialog.results.columnCount() == 3
+        assert dialog.results.topLevelItem(0).text(0) == 'EPSG:32650'
+        assert dialog.definition.toPlainText()
         dialog.search.setText("WGS 84 / UTM zone 50N")
         dialog.find_crs()
-        assert dialog.results.count() > 0
-        assert "UTM zone 50N" in dialog.results.item(0).text()
+        assert dialog.results.topLevelItemCount() > 0
+        assert "UTM zone 50N" in dialog.results.topLevelItem(0).text(1)
         dialog.search.setText("not-a-valid-crs-definition-xyz")
         dialog.find_crs()
-        assert dialog.results.count() == 0
+        assert dialog.results.topLevelItemCount() == 0
         app.processEvents()
     finally:
         dialog.close()

@@ -7,6 +7,7 @@ Only temporary user preferences and CSV input/output are created.
 """
 from __future__ import annotations
 
+import argparse
 import csv
 import math
 import os
@@ -423,16 +424,19 @@ def verify(window, proc, scratch):
 def main():
     if sys.platform != "win32":
         raise RuntimeError("Only supported on Windows")
-    if not ARCHIVE.is_file():
-        raise FileNotFoundError(ARCHIVE)
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--archive', type=Path, default=ARCHIVE, help='Portable ZIP to verify')
+    archive_path = parser.parse_args().archive.resolve()
+    if not archive_path.is_file():
+        raise FileNotFoundError(archive_path)
     with tempfile.TemporaryDirectory(prefix="coordmaster-exe-verify-") as scratch:
         isolated = Path(scratch)
-        with zipfile.ZipFile(ARCHIVE) as archive:
+        with zipfile.ZipFile(archive_path) as archive:
             archive.extractall(isolated / "extracted")
         exe = isolated / "extracted" / "CoordMaster" / "CoordMaster.exe"
         if not exe.is_file():
             raise AssertionError(f"Portable ZIP missing CoordMaster.exe: {exe}")
-        print("ZIP_EXTRACT_PASS", ARCHIVE.stat().st_size, flush=True)
+        print("ZIP_EXTRACT_PASS", archive_path.stat().st_size, flush=True)
         env = os.environ.copy()
         env["COORDMASTER_CONFIG_DIR"] = str(isolated / "preferences")
         proc = subprocess.Popen([str(exe)], cwd=scratch, env=env)

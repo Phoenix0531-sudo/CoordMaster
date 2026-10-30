@@ -1,9 +1,20 @@
 # Build a portable directory; run on Windows with uv installed.
 param(
-    [string]$ArchiveName = 'CoordMaster-Windows-x64.zip'
+    [string]$ArchiveName = 'CoordMaster-Windows-x64.zip',
+    [string]$IsolatedBuildDirectory = ''
 )
 
 $ErrorActionPreference = 'Stop'
+function Get-Sha256([string]$Path) {
+    $stream = [System.IO.File]::OpenRead($Path)
+    $algorithm = [System.Security.Cryptography.SHA256]::Create()
+    try {
+        return ([BitConverter]::ToString($algorithm.ComputeHash($stream)) -replace '-', '').ToLowerInvariant()
+    } finally {
+        $algorithm.Dispose()
+        $stream.Dispose()
+    }
+}
 Set-Location (Split-Path $PSScriptRoot -Parent)
 $root = (Get-Location).Path
 if ($ArchiveName -notmatch '^[A-Za-z0-9][A-Za-z0-9._-]*\.zip$') {
@@ -14,6 +25,29 @@ $shaPath = "$archivePath.sha256"
 if ((Test-Path -LiteralPath $archivePath) -or (Test-Path -LiteralPath $shaPath)) {
     throw "Release archive or checksum already exists; choose a new -ArchiveName: $ArchiveName"
 }
+$buildRoot = Join-Path $root 'build'
+$distPath = Join-Path $root 'dist'
+$workPath = Join-Path $buildRoot 'pyinstaller'
+$specPath = $buildRoot
+if ($IsolatedBuildDirectory) {
+    # Only a fresh, single directory directly under the existing build directory.
+    # Reject links at the parent so an apparently safe path cannot escape.
+    if ($IsolatedBuildDirectory -notmatch '^build[\\/][A-Za-z0-9][A-Za-z0-9_-]*$') {
+        throw 'IsolatedBuildDirectory must be a new build/<name> directory'
+    }
+    $buildInfo = Get-Item -LiteralPath $buildRoot -Force
+    if ($buildInfo.Attributes -band [IO.FileAttributes]::ReparsePoint) {
+        throw 'The build directory must not be a reparse point'
+    }
+    $isolated = Join-Path $buildRoot ($IsolatedBuildDirectory -replace '^build[\\/]', '')
+    if (Test-Path -LiteralPath $isolated) { throw "Isolated build directory already exists: $isolated" }
+    New-Item -ItemType Directory -Path $isolated -ErrorAction Stop | Out-Null
+    $distPath = Join-Path $isolated 'dist'
+    $workPath = Join-Path $isolated 'work'
+    $specPath = Join-Path $isolated 'spec'
+    New-Item -ItemType Directory -Path $specPath -ErrorAction Stop | Out-Null
+}
+$appPath = Join-Path $distPath 'CoordMaster'
 $projectText = [System.IO.File]::ReadAllText((Join-Path $root 'pyproject.toml'))
 $versionText = [System.IO.File]::ReadAllText((Join-Path $root 'scripts/windows_version.txt'))
 $projectVersion = [regex]::Match($projectText, '(?m)^version\s*=\s*"([^"]+)"')
@@ -52,20 +86,21 @@ foreach ($library in @('libcrypto-3-x64.dll', 'libssl-3-x64.dll')) {
 # PyInstaller otherwise may copy a same-named OpenSSL DLL from arbitrary tools
 # earlier on PATH (observed with a Git distribution), changing release binaries.
 $env:PATH = "$managedDlls;$env:PATH"
-uv run --with 'pyinstaller>=6.16,<7' --with 'Pillow>=10,<13' pyinstaller --noconfirm --clean --windowed --onedir --name CoordMaster --icon (Join-Path $root 'logos/export/logo-256.png') --version-file (Join-Path $root 'scripts/windows_version.txt') --specpath build --workpath build/pyinstaller --distpath dist --collect-data pyproj --paths $root main.py
+$cleanArgs = if ($IsolatedBuildDirectory) { @() } else { @('--clean') }
+uv run --with 'pyinstaller>=6.16,<7' --with 'Pillow>=10,<13' pyinstaller --noconfirm @cleanArgs --windowed --onedir --name CoordMaster --icon (Join-Path $root 'logos/export/logo-256.png') --version-file (Join-Path $root 'scripts/windows_version.txt') --specpath $specPath --workpath $workPath --distpath $distPath --collect-data pyproj --paths $root main.py
 if ($LASTEXITCODE) { throw 'PyInstaller build failed' }
 foreach ($library in @('libcrypto-3-x64.dll', 'libssl-3-x64.dll')) {
-    $reference = Get-FileHash -LiteralPath (Join-Path $managedDlls $library) -Algorithm SHA256
-    $bundled = Get-FileHash -LiteralPath (Join-Path $root "dist/CoordMaster/_internal/$library") -Algorithm SHA256
-    if ($reference.Hash -ne $bundled.Hash) {
+    $reference = Get-Sha256 (Join-Path $managedDlls $library)
+    $bundled = Get-Sha256 (Join-Path $appPath "_internal/$library")
+    if ($reference -ne $bundled) {
         throw "Unexpected $library origin: packaged DLL differs from the managed Python runtime"
     }
 }
-Copy-Item LICENSE dist/CoordMaster/LICENSE.txt
-Copy-Item README.md dist/CoordMaster/README.md
-Copy-Item THIRD_PARTY_NOTICES.txt dist/CoordMaster/THIRD_PARTY_NOTICES.txt
-Copy-Item README.zh-CN.md dist/CoordMaster/README.zh-CN.md
-uv run python scripts/collect_licenses.py dist/CoordMaster/licenses
+Copy-Item LICENSE (Join-Path $appPath 'LICENSE.txt')
+Copy-Item README.md (Join-Path $appPath 'README.md')
+Copy-Item THIRD_PARTY_NOTICES.txt (Join-Path $appPath 'THIRD_PARTY_NOTICES.txt')
+Copy-Item README.zh-CN.md (Join-Path $appPath 'README.zh-CN.md')
+uv run python scripts/collect_licenses.py (Join-Path $appPath 'licenses')
 if ($LASTEXITCODE) { throw 'License collection failed' }
 # A fresh build can race with antivirus/indexing software briefly scanning newly
 # copied Qt attribution files. Keep partial ZIPs away from the final name, and
@@ -77,7 +112,7 @@ try {
         $temporaryArchive = Join-Path (Join-Path $root 'dist') ('.coordmaster-build-' + [guid]::NewGuid().ToString('N') + '.zip')
         $temporaryArchives += $temporaryArchive
         try {
-            Compress-Archive -Path dist/CoordMaster -DestinationPath $temporaryArchive -ErrorAction Stop
+            Compress-Archive -Path $appPath -DestinationPath $temporaryArchive -ErrorAction Stop
             if ((Test-Path -LiteralPath $archivePath) -or (Test-Path -LiteralPath $shaPath)) {
                 throw "Release archive or checksum was created during the build: $ArchiveName"
             }
@@ -99,9 +134,9 @@ try {
     }
 }
 if (-not $archiveCreated) { throw 'Windows ZIP build did not produce an archive' }
-$digest = (Get-FileHash -LiteralPath $archivePath -Algorithm SHA256).Hash.ToLowerInvariant()
+$digest = Get-Sha256 $archivePath
 $shaLine = '{0}  {1}' -f $digest, $ArchiveName
 [System.IO.File]::WriteAllText($shaPath, $shaLine + [Environment]::NewLine, [System.Text.Encoding]::ASCII)
-Write-Output 'Portable app: dist/CoordMaster/CoordMaster.exe'
+Write-Output "Portable app: $(Join-Path $appPath 'CoordMaster.exe')"
 Write-Output "Distribution: $archivePath"
 Write-Output "SHA-256: $digest"

@@ -1,17 +1,14 @@
 # SPDX-License-Identifier: MIT
 # SPDX-FileCopyrightText: 2026 Project Contributors
-"""Capture a real screenshot of the CoordMaster main window for README.
+"""Capture a real Qt-rendered screenshot of CoordMaster windows.
 
-Launches MainWindow, shows it, waits for the Qt event loop to finish
-laying out the embedded map dock + all controls, then grabs the window
-pixels via QPixmap and writes PNG. Run on a machine with a real display
-(or with QT_QPA_PLATFORM=offscreen — but offscreen produces a blank
-window, so a real display is strongly preferred for a portfolio shot).
+Launches MainWindow, waits for layouts to settle, then renders the target
+QWidget to a PNG. This avoids stale desktop pixel captures in remote sessions.
 
 Usage:
-    python scripts/screenshot_mainwindow.py [output_path]
+    python scripts/screenshot_mainwindow.py [output] [zh|en] [theme] [width] [height] [mode]
 
-Default output: docs/screenshots/preview.png
+Modes: main, settings, batch, batch-loaded, crs, helmert, help, map, about.
 """
 
 import sys
@@ -19,6 +16,12 @@ from pathlib import Path
 
 from PySide6.QtCore import QTimer  # type: ignore
 from PySide6.QtWidgets import QApplication  # type: ignore
+
+# Use the checked-out source tree even when this script is launched from its
+# scripts/ directory or an editable environment with a fixed module manifest.
+PROJECT_ROOT = Path(__file__).resolve().parent.parent
+if str(PROJECT_ROOT) not in sys.path:
+    sys.path.insert(0, str(PROJECT_ROOT))
 
 import i18n  # noqa: E402
 
@@ -48,23 +51,40 @@ def main():
     extra_window = None
     if mode == "settings":
         QTimer.singleShot(80, win._settings)
-    elif mode == "batch":
+    elif mode in ("batch", "batch-loaded"):
         from batch_dialog import BatchDialog
         extra_window = BatchDialog(win.signals, win)
+        if mode == "batch-loaded":
+            sample = out.parent / "preview-sample.csv"
+            if not sample.exists():
+                sample.write_text("id,lon,h,lat\nA,117,42,0\nB,116.4,50,39.9\n", encoding="utf-8")
+            extra_window.input_path_edit.setText(str(sample.resolve()))
         extra_window.show()
     elif mode == "crs":
         from crs_dialog import CrsDialog
         extra_window = CrsDialog(win.source_crs, language, win)
         extra_window.show()
+    elif mode == "helmert":
+        from datum_dialog import ManualOperationDialog
+        extra_window = ManualOperationDialog(win)
+        extra_window.show()
+    elif mode == "map":
+        win.signals.map_toggle_action.trigger()
+    elif mode in ("help", "about"):
+        win._about()
+        extra_window = win._help_dialog
+        if mode == "about":
+            QTimer.singleShot(80, extra_window._show_about)
 
     # Let the event loop run for a moment so the dock canvas paints,
-    # then grab + quit. 600 ms is enough for layout + one paint pass.
+    # then render the target widget directly. Capturing desktop pixels through
+    # QScreen.grabWindow can give a stale or vertically shifted image on a
+    # locked/remote Windows session, particularly at narrow window sizes.
     def _capture():
         target = app.activeModalWidget() or extra_window or win
         target.raise_()
         target.activateWindow()
-        screen = app.primaryScreen()
-        gap = screen.grabWindow(target.winId())
+        gap = target.grab()
         gap.save(str(out), "png")
         print(f"saved {out} ({gap.width()}x{gap.height()})")
         app.quit()

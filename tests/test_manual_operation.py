@@ -10,6 +10,13 @@ def parameters(**overrides):
                 convention="position_vector", direction="forward", **overrides)
 
 
+def test_help_manual_example():
+    spec = parameters()
+    spec.update(dy=0., dz=0.)
+    result = CoordinateConverterCore().convert_crs(6378137, 0, 0, 4978, 4978, manual=spec)
+    assert result == pytest.approx((6378138, 0, 0), abs=1e-8)
+
+
 def test_translation_and_inverse():
     core = CoordinateConverterCore()
     spec = parameters()
@@ -128,6 +135,37 @@ def test_projected_adapter_roundtrip():
     assert core.convert_crs(*result, 32650, 4326, manual=spec) == pytest.approx((117, 0, 42), abs=1e-6)
 
 
+def test_saved_draft_does_not_replace_active_operation():
+    from PySide6.QtWidgets import QApplication
+
+    from datum_dialog import ManualOperationDialog
+    from main import MainWindow
+
+    app = QApplication.instance() or QApplication([])
+    window = MainWindow()
+    window.manual_operation = parameters()
+    active = dict(window.manual_operation)
+    editor = ManualOperationDialog(window)
+    try:
+        editor.spins['dx'].setValue(8)
+        assert editor.save_parameters()
+        assert window.manual_operation == active
+        editor.reject()
+        reopened = ManualOperationDialog(window)
+        try:
+            assert reopened.enabled.isChecked()
+            assert reopened.spins['dx'].value() == 8
+            assert window.manual_operation == active
+            reopened.apply_operation()
+            assert window.manual_operation['dx'] == 8
+        finally:
+            reopened.close()
+    finally:
+        editor.close()
+        window.close()
+        app.processEvents()
+
+
 def test_manual_editor_cancel_and_apply():
     from PySide6.QtWidgets import QApplication
     app = QApplication.instance() or QApplication([])
@@ -140,8 +178,10 @@ def test_manual_editor_cancel_and_apply():
     dialog.reject()
     assert window.manual_operation is None
     dialog = ManualOperationDialog(window)
-    dialog.mode.setCurrentIndex(1)
     dialog.spins['dx'].setValue(1)
+    assert dialog.save_parameters()
+    assert window.manual_operation is None
+    dialog.mode.setCurrentIndex(1)
     dialog.apply_operation()
     assert window.manual_operation['dx'] == 1
     assert not window.ui.copyResult.isEnabled()

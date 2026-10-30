@@ -65,8 +65,9 @@ class ManualOperationDialog(QDialog):
         text = lambda zh, en: zh if window.signals._current_lang == 'zh' else en
         self.setWindowTitle(text('手动 Helmert', 'Manual Helmert'))
         layout = QVBoxLayout(self)
-        hint = QLabel(text('仅 unbound WGS84 · 精度未知 · 必须输入椭球高 / Z\nforward：源 → 目标；inverse：所填参数的逆变换。',
-                           'Unbound WGS84 only · Accuracy unknown · Ellipsoidal height / Z required\nforward: source → target; inverse: inverse of entered parameters.'))
+        layout.setContentsMargins(20, 18, 20, 18)
+        hint = QLabel(text('仅支持未绑定的 WGS84 坐标系，精度未知。必须提供椭球高或空间直角 Z。\n正向由源到目标；逆向使用所填参数的逆变换。',
+                           'Unbound WGS84 systems only; accuracy unknown. Ellipsoidal height or Cartesian Z is required.\nForward maps source to target; inverse reverses the entered operation.'))
         hint.setWordWrap(True)
         layout.addWidget(hint)
         form = QFormLayout()
@@ -74,9 +75,11 @@ class ManualOperationDialog(QDialog):
         self.mode.setObjectName("manualMode")
         self.mode.addItems(["标准 CRS / Standard CRS", "手动 Helmert / Manual Helmert"])
         self.direction = QComboBox()
-        self.direction.addItems(["forward", "inverse"])
+        self.direction.addItem(text('正向：源 → 目标', 'Forward: source → target'), 'forward')
+        self.direction.addItem(text('逆向：参数的逆变换', 'Inverse: inverse of parameters'), 'inverse')
         self.convention = QComboBox()
-        self.convention.addItems(["position_vector", "coordinate_frame"])
+        self.convention.addItem(text('位置向量', 'Position vector'), 'position_vector')
+        self.convention.addItem(text('坐标框架', 'Coordinate frame'), 'coordinate_frame')
         from PySide6.QtWidgets import QCheckBox
         self.enabled = QCheckBox(text('明确启用手动七参数', 'Enable manual Helmert'))
         self.enabled.setObjectName("enableManualHelmert")
@@ -87,36 +90,62 @@ class ManualOperationDialog(QDialog):
         self.mode.hide()
         form.addRow(text('方向', 'Direction'), self.direction)
         form.addRow(text('旋转约定', 'Convention'), self.convention)
-        self.spins = {}
-        for key, label in _PARAM_ORDER:
-            spin = QDoubleSpinBox()
-            spin.setObjectName("manual_" + key)
-            spin.setRange(-999999, 999999)
-            spin.setDecimals(9)
-            spin.setButtonSymbols(QDoubleSpinBox.NoButtons)
-            unit = 'm' if key in ('dx', 'dy', 'dz') else 'ppm' if key == 's' else 'arcsec'
-            form.addRow(f'{key} ({unit})', spin)
-            self.spins[key] = spin
         layout.addLayout(form)
-        current = window.manual_operation
-        if current is None:
-            try:
-                current = json.loads(config_path("manual_operation.json").read_text(encoding="utf-8"))
-            except (OSError, ValueError):
-                current = None
-        if isinstance(current, dict):
+        self.spins = {}
+        from PySide6.QtWidgets import QGroupBox
+        for title_zh, title_en, keys in (
+            ('平移', 'Translation', ('dx', 'dy', 'dz')),
+            ('旋转', 'Rotation', ('rx', 'ry', 'rz')),
+            ('尺度', 'Scale', ('s',)),
+        ):
+            group = QGroupBox(text(title_zh, title_en))
+            group_form = QFormLayout(group)
+            for key in keys:
+                spin = QDoubleSpinBox()
+                spin.setObjectName("manual_" + key)
+                spin.setRange(-999999, 999999)
+                spin.setDecimals(9)
+                spin.setButtonSymbols(QDoubleSpinBox.NoButtons)
+                unit = 'm' if key in ('dx', 'dy', 'dz') else 'ppm' if key == 's' else 'arcsec'
+                group_form.addRow(f'{key} ({unit})', spin)
+                self.spins[key] = spin
+            layout.addWidget(group)
+        convention_hint = QLabel(text(
+            '旋转按所选位置向量或坐标框架约定计算；请核对参数来源。',
+            'Rotation follows the selected position-vector or coordinate-frame convention; verify the parameter source.'))
+        convention_hint.setWordWrap(True)
+        layout.addWidget(convention_hint)
+        try:
+            draft = json.loads(config_path("manual_operation.json").read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            draft = None
+        for candidate in (draft, window.manual_operation):
+            if not isinstance(candidate, dict):
+                continue
             try:
                 from core import CoordinateConverterCore
-                CoordinateConverterCore().convert_crs(6378137, 0, 0, 4978, 4978, manual=current)
-                for key, spin in self.spins.items():
-                    spin.setValue(float(current[key]))
-                self.direction.setCurrentText(current['direction'])
-                self.convention.setCurrentText(current['convention'])
+                CoordinateConverterCore().convert_crs(6378137, 0, 0, 4978, 4978, manual=candidate)
+                values = {key: float(candidate[key]) for key in self.spins}
+                direction = self.direction.findData(candidate['direction'])
+                convention = self.convention.findData(candidate['convention'])
+                if direction < 0 or convention < 0:
+                    continue
             except (ValueError, KeyError, TypeError):
-                pass
+                continue
+            for key, spin in self.spins.items():
+                spin.setValue(values[key])
+            self.direction.setCurrentIndex(direction)
+            self.convention.setCurrentIndex(convention)
+            break
         self.mode.setCurrentIndex(int(window.manual_operation is not None))
+        self.message = QLabel()
+        self.message.setWordWrap(True)
+        layout.addWidget(self.message)
         buttons = QHBoxLayout()
-        apply = QPushButton(text('保存并应用', 'Save and apply'))
+        save = QPushButton(text('保存参数', 'Save parameters'))
+        save.clicked.connect(self.save_parameters)
+        buttons.addWidget(save)
+        apply = QPushButton(text('应用模式', 'Apply mode'))
         apply.setObjectName("applyManual")
         apply.clicked.connect(self.apply_operation)
         cancel = QPushButton(text('取消', 'Cancel'))
@@ -125,9 +154,23 @@ class ManualOperationDialog(QDialog):
         buttons.addWidget(cancel)
         layout.addLayout(buttons)
 
+    def save_parameters(self):
+        spec = {key: spin.value() for key, spin in self.spins.items()}
+        spec.update(direction=self.direction.currentData(), convention=self.convention.currentData())
+        try:
+            from core import CoordinateConverterCore
+            CoordinateConverterCore().convert_crs(6378137, 0, 0, 4978, 4978, manual=spec)
+            config_path('manual_operation.json').write_text(json.dumps(spec, indent=2), encoding='utf-8')
+        except (ValueError, OSError) as exc:
+            self.message.setText(str(exc))
+            return False
+        self.message.setText('参数已保存；当前模式未改变。' if self.window.signals._current_lang == 'zh'
+                             else 'Parameters saved; active mode unchanged.')
+        return True
+
     def apply_operation(self):
         spec = {key: spin.value() for key, spin in self.spins.items()}
-        spec.update(direction=self.direction.currentText(), convention=self.convention.currentText())
+        spec.update(direction=self.direction.currentData(), convention=self.convention.currentData())
         try:
             from core import CoordinateConverterCore
             CoordinateConverterCore().convert_crs(6378137, 0, 0, 4978, 4978, manual=spec)
@@ -140,7 +183,7 @@ class ManualOperationDialog(QDialog):
                         raise ValueError('Manual Helmert requires unbound WGS84 source and target CRS. / 请先选择未绑定 WGS84 源和目标 CRS。')
             config_path("manual_operation.json").write_text(json.dumps(spec, indent=2), encoding="utf-8")
         except (ValueError, OSError) as exc:
-            QMessageBox.warning(self, "Manual Helmert", str(exc))
+            self.message.setText(str(exc))
             return
         self.window.manual_operation = spec if self.mode.currentIndex() else None
         self.window._invalidate_result()

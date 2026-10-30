@@ -14,6 +14,8 @@ param(
 )
 
 $ErrorActionPreference = 'Stop'
+$scenarioStatus = 'NOT_RUN'
+$scenarioDetail = 'Scenario did not start'
 Add-Type -AssemblyName UIAutomationClient
 Add-Type -AssemblyName UIAutomationTypes
 Add-Type -TypeDefinition @'
@@ -106,19 +108,30 @@ $exe = if ($ExePath) { [System.IO.Path]::GetFullPath($ExePath) } else {
     Join-Path $projectRoot 'dist/CoordMaster/CoordMaster.exe'
 }
 if (-not (Test-Path -LiteralPath $exe -PathType Leaf)) { throw "Executable not found: $exe" }
-$ownConfig = -not $ConfigDirectory
-$tempDir = if ($ConfigDirectory) { [System.IO.Path]::GetFullPath($ConfigDirectory) } else {
-    Join-Path ([System.IO.Path]::GetTempPath()) ("CoordMaster-Native-UAT-" + [guid]::NewGuid().ToString('N'))
-}
+# Never write into a caller's existing configuration or reuse fixed CSV names.
+# A restart readback may seed its isolated directory with the specified draft.
+$tempDir = Join-Path ([System.IO.Path]::GetTempPath()) ("CoordMaster-Native-UAT-" + [guid]::NewGuid().ToString('N'))
 [System.IO.Directory]::CreateDirectory($tempDir) | Out-Null
+if ($Scenario -eq 'datum_reopen') {
+    $draft = if ($ConfigDirectory) { Join-Path ([System.IO.Path]::GetFullPath($ConfigDirectory)) 'manual_operation.json' } else { '' }
+    if (-not $draft -or -not (Test-Path -LiteralPath $draft -PathType Leaf)) {
+        Write-Output 'SCENARIO datum_reopen BLOCKED: provide ConfigDirectory containing the previously saved draft'
+        Write-Output 'RC5_OVERALL=INCOMPLETE'
+        return
+    }
+    [System.IO.File]::Copy($draft, (Join-Path $tempDir 'manual_operation.json'), $false)
+}
+Write-Output "PACKAGED_UAT_CONFIG_RETAINED=$tempDir"
 $oldConfig = $env:COORDMASTER_CONFIG_DIR
 $oldScale = $env:QT_SCALE_FACTOR
 $env:COORDMASTER_CONFIG_DIR = $tempDir
 $env:QT_SCALE_FACTOR = $Scale.ToString([System.Globalization.CultureInfo]::InvariantCulture)
-$process = Start-Process -FilePath $exe -PassThru
-$env:COORDMASTER_CONFIG_DIR = $oldConfig
-$env:QT_SCALE_FACTOR = $oldScale
+$process = $null
 try {
+    $process = Start-Process -FilePath $exe -PassThru
+    $scenarioStatus = 'FAIL'
+    $scenarioDetail = 'Scenario did not complete'
+
     for ($attempt = 0; $attempt -lt 40; $attempt++) {
         Start-Sleep -Milliseconds 250
         $process.Refresh()
@@ -240,7 +253,7 @@ try {
                 }
             }
         }
-        if ($dialogWindows.Count -eq 0) { throw "No native modal/window followed $Scenario button click" }
+        if ($dialogWindows.Count -ne 1) { throw "BLOCKED: expected one owned dialog after $Scenario; found $($dialogWindows.Count)" }
 
         $dialogWindow = $dialogWindows[0]
         $dialogRoot = [System.Windows.Automation.AutomationElement]::FromHandle($dialogWindow)
@@ -260,7 +273,7 @@ try {
                     Where-Object { $_ -ne $mainWindow -and $_ -ne $dialogWindow })
                 if ($newWindows.Count -gt 0) { break }
             }
-            if ($newWindows.Count -ne 1) { throw "Expected one packaged $Scenario subdialog" }
+            if ($newWindows.Count -ne 1) { throw "BLOCKED: expected one packaged $Scenario subdialog" }
             $subWindow = $newWindows[0]
             $subRoot = [System.Windows.Automation.AutomationElement]::FromHandle($subWindow)
             Write-Output "SETTINGS_SUBDIALOG=$($subRoot.Current.Name)"
@@ -315,7 +328,7 @@ try {
                 if (-not $enable) { throw 'Packaged manual Helmert enable checkbox missing' }
                 $toggle = $enable.GetCurrentPattern([System.Windows.Automation.TogglePattern]::Pattern)
                 if ($toggle.Current.ToggleState -ne [System.Windows.Automation.ToggleState]::On) { $toggle.Toggle() }
-                $save = @($subButtons | Where-Object { $_.Current.Name -eq '保存并应用' }) | Select-Object -First 1
+                $save = @($subButtons | Where-Object { $_.Current.Name -eq '保存参数' }) | Select-Object -First 1
                 if (-not $save) { throw 'Packaged Helmert save button missing' }
                 Click-OwnWindowButton $subWindow $save
                 $saved = Join-Path $tempDir 'manual_operation.json'
@@ -336,7 +349,10 @@ try {
                 if ($spec.direction -ne 'forward' -or $spec.convention -ne 'position_vector') {
                     throw 'Persisted Helmert direction/convention mismatch'
                 }
-                Write-Output 'PACKAGED_HELMERT_VALUES_SAVED_JSON_PASS'
+                Write-Output 'PACKAGED_HELMERT_DRAFT_JSON_OBSERVED'
+                $closeDraft = @($subButtons | Where-Object { $_.Current.Name -eq '取消' }) | Select-Object -First 1
+                if (-not $closeDraft) { throw 'Cannot close Helmert editor after saving draft' }
+                Click-OwnWindowButton $subWindow $closeDraft
                 $entryAgain = @((Get-Buttons $dialogWindow) | Where-Object {
                     $_.Current.Name -like '*基准转换参数*'
                 }) | Select-Object -First 1
@@ -368,6 +384,8 @@ try {
                 $closeAgain = @(Get-Buttons $reopenWindow | Where-Object { $_.Current.Name -eq '取消' }) |
                     Select-Object -First 1
                 Click-OwnWindowButton $reopenWindow $closeAgain
+                $scenarioStatus = 'BLOCKED'
+                $scenarioDetail = 'Draft readback completed; active-mode invariance, explicit activation, direction/convention UI readback and fresh-process restart are not verified'
             } else {
                 $expectedValues = @{
                     'dx (m)' = 12.25; 'dy (m)' = -4.5; 'dz (m)' = 0.125
@@ -397,7 +415,9 @@ try {
                 $close = @($subButtons | Where-Object { $_.Current.Name -eq '取消' }) |
                     Select-Object -First 1
                 Click-OwnWindowButton $subWindow $close
-                Write-Output 'PACKAGED_HELMERT_FRESH_PROCESS_READBACK_PASS_MANUAL_MODE_OFF'
+                Write-Output 'PACKAGED_HELMERT_SEEDED_PROCESS_READBACK_PASS_MANUAL_MODE_OFF'
+                $scenarioStatus = 'BLOCKED'
+                $scenarioDetail = 'Seeded draft readback observed; same-config restart and activation transition are not verified'
             }
         }
         if ($Scenario -eq 'crs') {
@@ -410,10 +430,12 @@ try {
             $list = $dialogRoot.FindAll([System.Windows.Automation.TreeScope]::Descendants,
                 [System.Windows.Automation.Condition]::TrueCondition)
             $matches = @($list | Where-Object {
-                $_.Current.ControlType -eq [System.Windows.Automation.ControlType]::ListItem -and
+                $_.Current.ControlType -in @([System.Windows.Automation.ControlType]::TreeItem, [System.Windows.Automation.ControlType]::DataItem) -and
                 $_.Current.Name -like '*EPSG:32650*'
             })
-            if ($matches.Count -ne 1) { throw "Packaged CRS search did not return exactly one EPSG:32650" }
+            if ($matches.Count -ne 1) { throw "BLOCKED: expected one accessible EPSG:32650 row; found $($matches.Count)" }
+            Click-OwnProcessElement $process.Id $matches[0]
+            Start-Sleep -Milliseconds 250
             $confirm = @(Get-Buttons $dialogWindow | Where-Object {
                 $_.Current.Name -like '*使用此 CRS*'
             }) | Select-Object -First 1
@@ -422,8 +444,10 @@ try {
             $changed = @(Get-Buttons $mainWindow | Where-Object {
                 $_.Current.Name -like '*EPSG:32650*'
             })
-            if ($changed.Count -ne 1) { throw "Packaged app failed to apply the selected source CRS" }
-            Write-Output "PACKAGED_CRS_SELECT_32650_PASS"
+            if ($changed.Count -ne 1) { throw "BLOCKED: applied source CRS label not uniquely observable" }
+            Write-Output "PACKAGED_CRS_APPLIED_LABEL_OBSERVED"
+            $scenarioStatus = 'BLOCKED'
+            $scenarioDetail = 'CRS selection still requires numerical conversion readback'
         }
         if ($Scenario -eq 'batch') {
             $inputFile = Join-Path $tempDir 'input.csv'
@@ -456,8 +480,10 @@ try {
                 $records[0].id -ne 'A' -or $records[1].id -ne 'B') {
                 throw "Packaged batch output did not preserve expected successful/failed rows"
             }
-            Write-Output "PACKAGED_BATCH_MAPPED_OK_ERROR_PASS"
+            Write-Output "PACKAGED_BATCH_ROWS_OBSERVED"
             Write-Output "OUTPUT_COLUMNS=$(@($records[0].PSObject.Properties.Name) -join ',')"
+            $scenarioStatus = 'BLOCKED'
+            $scenarioDetail = 'Mapping, inline completion and CSV safety cases require separate RC5 assertions'
         }
         if ($Scenario -eq 'batch_invalid') {
             $outputFile = Join-Path $tempDir 'existing.csv'
@@ -478,7 +504,9 @@ try {
             if ($actual -ne $marker) {
                 throw "Invalid packaged batch input modified an existing output file"
             }
-            Write-Output "PACKAGED_BATCH_INVALID_INPUT_NO_OVERWRITE_PASS"
+            Write-Output "PACKAGED_BATCH_INVALID_INPUT_SENTINEL_OBSERVED"
+            $scenarioStatus = 'BLOCKED'
+            $scenarioDetail = 'Sentinel unchanged; invalid-input feedback was not verified'
         }
         if ($Scenario -eq 'batch_cancel') {
             $inputFile = Join-Path $tempDir 'large-input.csv'
@@ -502,6 +530,19 @@ try {
             $convert = @(Get-Buttons $dialogWindow | Where-Object { $_.Current.Name -like '*开始转换*' }) |
                 Select-Object -First 1
             Click-OwnWindowButton $dialogWindow $convert
+            $confirmation = @()
+            for ($attempt = 0; $attempt -lt 40; $attempt++) {
+                Start-Sleep -Milliseconds 150
+                $confirmation = @([CoordTestNative]::VisibleWindows([uint32]$process.Id) | Where-Object {
+                    $_ -ne $mainWindow -and $_ -ne $dialogWindow -and
+                    [System.Windows.Automation.AutomationElement]::FromHandle($_).Current.Name -match '确认替换|Confirm replacement'
+                })
+                if ($confirmation.Count -gt 0) { break }
+            }
+            if ($confirmation.Count -ne 1) { throw 'BLOCKED: replacement confirmation not uniquely accessible' }
+            $yes = @(Get-Buttons $confirmation[0] | Where-Object { $_.Current.Name -match '^(是|Yes|&Yes|是\(&Y\))$' })
+            if ($yes.Count -ne 1) { throw 'BLOCKED: replacement confirmation Yes button not uniquely accessible' }
+            Click-OwnWindowButton $confirmation[0] $yes[0]
             $progress = @($allControls | Where-Object {
                 $_.Current.ControlType -eq [System.Windows.Automation.ControlType]::ProgressBar
             }) | Select-Object -First 1
@@ -591,10 +632,28 @@ try {
             Write-Output "PACKAGED_SETTINGS_ENGLISH_DARK_PERSIST_PASS"
         }
     }
-} finally {
-    $process.Refresh()
-    if (-not $process.HasExited) { Stop-Process -Id $process.Id -Force }
-    if ($ownConfig -and [System.IO.Directory]::Exists($tempDir)) {
-        [System.IO.Directory]::Delete($tempDir, $true)
+    if ($scenarioStatus -eq 'FAIL') {
+        $scenarioStatus = 'PASS'
+        $scenarioDetail = 'Selected scenario assertions completed; this is not overall RC5 acceptance'
     }
+} catch {
+    $scenarioDetail = $_.Exception.Message
+    $scenarioStatus = if ($scenarioDetail -like 'BLOCKED:*') { 'BLOCKED' } else { 'FAIL' }
+} finally {
+    $env:COORDMASTER_CONFIG_DIR = $oldConfig
+    $env:QT_SCALE_FACTOR = $oldScale
+    if ($null -ne $process) {
+        try {
+            $process.Refresh()
+            if (-not $process.HasExited) { Stop-Process -Id $process.Id -Force -ErrorAction Stop }
+        } catch {
+            $scenarioStatus = 'FAIL'
+            $scenarioDetail = "Owned process cleanup failed: $($_.Exception.Message)"
+        }
+    }
+    Write-Output "SCENARIO $Scenario ${scenarioStatus}: $scenarioDetail"
+    Write-Output 'RC5_OVERALL=INCOMPLETE'
 }
+if ($scenarioStatus -eq 'FAIL') { exit 1 }
+if ($scenarioStatus -in @('BLOCKED', 'NOT_RUN')) { exit 2 }
+exit 2

@@ -18,10 +18,34 @@ import time
 import zipfile
 from pathlib import Path
 
-from pywinauto import Desktop
-
 ROOT = Path(__file__).resolve().parents[1]
 ARCHIVE = ROOT / "dist" / "CoordMaster-Windows-x64.zip"
+SCENARIOS = ('ecef', 'crs', 'csv_append', 'csv_legacy', 'settings',
+             'manual_single', 'manual_csv', 'layout')
+RESULTS = dict.fromkeys(SCENARIOS, 'NOT_RUN')
+CURRENT = None
+
+
+class Blocked(RuntimeError):
+    """The test could not establish an observable UI precondition."""
+
+
+def begin(name):
+    global CURRENT
+    CURRENT = name
+
+
+def passed(name):
+    RESULTS[name] = 'PASS'
+    print(f'SCENARIO {name} PASS', flush=True)
+
+
+def report():
+    for name, status in RESULTS.items():
+        print(f'SCENARIO {name} {status}', flush=True)
+    for name in ('csv_safety', 'helmert_draft_activation_restart', 'help', 'map_dock'):
+        print(f'SCENARIO {name} NOT_RUN: no complete assertion', flush=True)
+    print('RC5_OVERALL=INCOMPLETE', flush=True)
 
 
 def control(window, name, kind=None):
@@ -52,18 +76,28 @@ def modal(pid, phrase, timeout=12):
     raise AssertionError(f"Dialog containing {phrase!r} not visible for process {pid}")
 
 
+def wait_batch_complete(batch, output_path, timeout=20):
+    """Require the visible inline summary, not a now-removed modal dialog."""
+    end = time.monotonic() + timeout
+    while time.monotonic() < end:
+        for item in batch.descendants(control_type="Text"):
+            text = item.window_text()
+            if item.is_visible() and str(output_path) in text and (("成功" in text and "失败" in text) or
+                                                                   ("Success" in text and "Failed" in text)):
+                return text
+        time.sleep(0.2)
+    raise Blocked(f"batch inline completion summary not observable for {output_path}")
+
+
 def clean_capture(window):
     """Capture the complete real window after dismissing taskbar hover UI."""
     import ctypes
 
-    import win32con
     import win32gui
     import win32process
     hwnd = window.handle
     pid = win32process.GetWindowThreadProcessId(hwnd)[1]
     rect = window.rectangle()
-    # Raise only this application's capture target; restore its z-order mode.
-    was_topmost = bool(win32gui.GetWindowLong(hwnd, win32con.GWL_EXSTYLE) & win32con.WS_EX_TOPMOST)
     from ctypes import wintypes
     area = wintypes.RECT()
     assert ctypes.windll.user32.SystemParametersInfoW(48, 0, ctypes.byref(area), 0)
@@ -72,22 +106,18 @@ def clean_capture(window):
     assert width <= work[2] - work[0] and height <= work[3] - work[1]
     left = max(work[0], min(rect.left, work[2] - width))
     top = max(work[1], min(rect.top, work[3] - height))
-    try:
-        win32gui.SetWindowPos(hwnd, win32con.HWND_TOPMOST, left, top, width, height, win32con.SWP_NOACTIVATE)
-        assert ctypes.windll.user32.SetCursorPos(left + 24, top + 55)
-        time.sleep(2)
-        for x in (left + 10, left + width // 2, left + width - 10):
-            for y in (top + 10, top + height // 2, top + height - 10):
-                owner = win32gui.WindowFromPoint((x, y))
-                assert win32process.GetWindowThreadProcessId(owner)[1] == pid, 'Capture target occluded'
-        return window.capture_as_image()
-    finally:
-        if not was_topmost:
-            win32gui.SetWindowPos(hwnd, win32con.HWND_NOTOPMOST, 0, 0, 0, 0,
-                                  win32con.SWP_NOMOVE | win32con.SWP_NOSIZE | win32con.SWP_NOACTIVATE)
+    if (left, top) != (rect.left, rect.top):
+        raise Blocked('capture window lies outside the work area')
+    for x in (left + 10, left + width // 2, left + width - 10):
+        for y in (top + 10, top + height // 2, top + height - 10):
+            owner = win32gui.WindowFromPoint((x, y))
+            if win32process.GetWindowThreadProcessId(owner)[1] != pid:
+                raise Blocked('capture target occluded')
+    return window.capture_as_image()
 
 
 def verify(window, proc, scratch):
+    begin('ecef')
     for name, value in (("lineEdit_6", "39.9"), ("lineEdit_7", "116.4"),
                         ("lineEdit_8", "50")):
         control(window, name, "Edit").set_edit_text(value)
@@ -97,7 +127,8 @@ def verify(window, proc, scratch):
     expected = [-2178657.0827, 4388876.2336, 4069505.7480]
     assert all(math.isclose(x, y, abs_tol=0.05) for x, y in zip(result, expected)), result
     print("EXE_SINGLE_ECEF_PASS", result, flush=True)
-
+    passed('ecef')
+    begin('crs')
     click(control(window, "targetCrs", "Button"))
     picker = modal(proc.pid, "坐标参考系")
     print("CRS_MODAL_TITLE", picker.window_text(), flush=True)
@@ -109,17 +140,20 @@ def verify(window, proc, scratch):
     assert search, "No CRS search edit field"
     search[0].set_edit_text("32650")
     time.sleep(1.2)
-    rows = picker.descendants(control_type="ListItem")
-    print("CRS_MATCHES", [row.window_text() for row in rows[:8]], flush=True)
-    desired = next((item for item in rows if "32650" in item.window_text()), None)
-    if desired:
-        print("CRS_SELECTED_BEFORE", desired.is_selected(), flush=True)
-        desired.select()
-        print("CRS_SELECTED_AFTER", desired.is_selected(), flush=True)
+    rows = [item for kind in ("TreeItem", "DataItem")
+            for item in picker.descendants(control_type=kind)
+            if "EPSG:32650" in item.window_text()]
+    print("CRS_MATCHES", [row.window_text() for row in rows], flush=True)
+    if len(rows) != 1:
+        raise Blocked(f"expected one accessible EPSG:32650 row, got {len(rows)}")
+    desired = rows[0]
+    desired.select()
+    if not desired.is_selected():
+        raise Blocked("CRS row selection could not be verified")
     match = next((c for c in picker.descendants(control_type="Button")
                   if "使用此 CRS" in c.window_text()), None)
     assert match, "CRS selection button not found"
-    evidence = ROOT / 'build' / 'qa-evidence'
+    evidence = Path(scratch) / 'evidence'
     evidence.mkdir(parents=True, exist_ok=True)
     clean_capture(picker).save(evidence / 'crs-zh-light.png')
     click(match)
@@ -138,10 +172,11 @@ def verify(window, proc, scratch):
     assert all(math.isclose(actual, expected, rel_tol=0, abs_tol=0.05)
                for actual, expected in zip(projected, (448709.3802, 4416830.5622))), projected
     print("EXE_CRS_SEARCH_AND_UTM_PASS", projected, flush=True)
-
+    passed('crs')
+    begin('csv_append')
     input_path = Path(scratch) / "points.csv"
     output_path = Path(scratch) / "output.csv"
-    input_path.write_text("id,lon,h,lat\nA,117,42,0\n", encoding="utf-8")
+    input_path.write_text("id,lon,h,lat\nA,117,42,0\nB,error,15,5\n", encoding="utf-8")
     click(control(window, "batchNavigation", "Button"))
     batch = modal(proc.pid, "批量 CSV")
     print("BATCH_MODAL_TITLE", batch.window_text(), flush=True)
@@ -163,22 +198,19 @@ def verify(window, proc, scratch):
     run = next((c for c in batch.descendants(control_type="Button") if "开始转换" in c.window_text()), None)
     assert run is not None, "Batch conversion action missing"
     click(run)
-    msg = modal(proc.pid, "完成", timeout=20)
-    print("EXE_BATCH_DIALOG_DONE", msg.window_text(), flush=True)
-    confirm = next((c for c in msg.descendants(control_type="Button")
-                    if c.window_text() in ("OK", "确定", "关闭")), None)
-    if confirm is None:
-        buttons = msg.descendants(control_type="Button")
-        assert buttons, "Batch completed without an acknowledgement action"
-        confirm = buttons[-1]
-    click(confirm)
+    summary = wait_batch_complete(batch, output_path)
+    assert (('成功 1' in summary and '失败 1' in summary) or
+            ('Success 1' in summary and 'Failed 1' in summary)), summary
     assert output_path.is_file(), "Converted CSV was not created"
     with output_path.open(newline='', encoding='utf-8') as stream:
         exported = list(csv.reader(stream))
+    assert len(exported) == 3, exported
     assert exported[0] == ['id', 'lon', 'h', 'lat', 'result_E', 'result_N', 'result_h', 'conversion_status', 'conversion_error']
     assert exported[1][:4] == ['A', '117', '42', '0']
     assert exported[1][-2:] == ['ok', '']
-    evidence = ROOT / 'build' / 'qa-evidence'
+    assert exported[2][:4] == ['B', 'error', '15', '5']
+    assert exported[2][-2:] == ['error', 'invalid_numeric_coordinate']
+    evidence = Path(scratch) / 'evidence'
     evidence.mkdir(parents=True, exist_ok=True)
     (evidence / 'standard-append.csv').write_bytes(output_path.read_bytes())
     Desktop(backend='win32').window(handle=batch.handle).move_window(8, 8, 944, 1000)
@@ -189,6 +221,10 @@ def verify(window, proc, scratch):
         for actual, expected in zip(result, (500000, 0, 42))
     ), result
     print("EXE_CSV_APPEND_ATTRIBUTES_PASS", exported, flush=True)
+    passed('csv_append')
+    begin('csv_legacy')
+    # Replacement confirmation and in-flight cancellation are not yet exercised.
+    print('BLOCKED: CSV overwrite, same-path and in-flight cancellation scenarios are not verified', flush=True)
     mode = control(batch, 'batchOutputMode', 'ComboBox')
     mode.expand()
     legacy_item = next(item for item in Desktop(backend='uia').windows(process=proc.pid)
@@ -210,11 +246,18 @@ def verify(window, proc, scratch):
     win32gui.SendMessage(hwnd, win32con.WM_LBUTTONUP, 0, position)
     time.sleep(0.2)
     assert '仅输出转换坐标' in mode.selected_text(), mode.selected_text()
+    legacy_input = Path(scratch) / 'legacy-input.csv'
+    legacy_input.write_text('id,lon,h,lat\nA,117,42,0\n', encoding='utf-8')
+    legacy_output = Path(scratch) / 'legacy-output.csv'
+    edits[0].set_edit_text(str(legacy_input))
+    time.sleep(0.4)
+    edits[1].set_edit_text(str(legacy_output))
     click(run)
-    done = modal(proc.pid, '完成', timeout=20)
-    click(done.descendants(control_type='Button')[-1])
-    assert output_path.read_text().strip() == '500000.000000,0.000000,42.000000'
+    wait_batch_complete(batch, legacy_output)
+    assert legacy_output.read_text().strip() == '500000.000000,0.000000,42.000000'
     print('EXE_LEGACY_THREE_COLUMNS_PASS', flush=True)
+    passed('csv_legacy')
+    begin('settings')
     close = next(c for c in batch.descendants(control_type="Button") if c.window_text() == "关闭")
     click(close)
     control(window, "lineEdit_6", "Edit").set_edit_text("40")
@@ -245,7 +288,7 @@ def verify(window, proc, scratch):
         choices[1].select(theme)
         assert choices[1].selected_text() == theme
     print("EXE_LANGUAGE_THEME_SWITCH_PASS", flush=True)
-    evidence = ROOT / "build" / "qa-evidence"
+    evidence = Path(scratch) / "evidence"
     evidence.mkdir(parents=True, exist_ok=True)
     for label, target in (("settings-en", settings),):
         path = evidence / (label + ".png")
@@ -272,7 +315,7 @@ def verify(window, proc, scratch):
             click(next(c for c in professional.descendants(control_type='Button') if 'preview' in c.window_text().casefold()))
             clean_capture(professional).save(evidence / 'projection-preview.png')
             click(control(professional, 'applyProjection', 'Button'))
-            print('EXE_PROJECTION_TARGET_APPLY_PASS', flush=True)
+            print('EXE_PROJECTION_APPLY_CLICKED_READBACK_NOT_RUN', flush=True)
             continue
         cancel = next((c for c in professional.descendants(control_type="Button")
                        if "Cancel" in c.window_text()), None)
@@ -285,6 +328,8 @@ def verify(window, proc, scratch):
         else:
             raise AssertionError("Missing English Cancel in datum dialog")
     click(next(c for c in settings.descendants(control_type="Button") if c.window_text() == "Close"))
+    passed('settings')
+    begin('manual_single')
     # Exercise the advanced operation through the normal Settings entry.
     click(control(window, "settingsNavigation", "Button"))
     settings = modal(proc.pid, "Settings")
@@ -314,6 +359,8 @@ def verify(window, proc, scratch):
     assert all(abs(a - b) < .001 for a, b in zip(actual, expected)), (actual, expected)
     clean_capture(window).save(evidence / "manual-single-result.png")
     print("EXE_MANUAL_SINGLE_PASS", actual, flush=True)
+    passed('manual_single')
+    begin('manual_csv')
     click(control(window, "targetCrs", "Button"))
     picker = modal(proc.pid, "coordinate")
     print("EXE_EN_CRS_TITLE", picker.window_text(), flush=True)
@@ -334,8 +381,7 @@ def verify(window, proc, scratch):
     edits[0].set_edit_text(str(input_path))
     edits[1].set_edit_text(str(manual_output))
     click(next(c for c in batch.descendants(control_type="Button") if 'Convert' in c.window_text()))
-    done = modal(proc.pid, 'Complete', timeout=20)
-    click(done.descendants(control_type='Button')[-1])
+    wait_batch_complete(batch, manual_output)
     with manual_output.open(newline='', encoding='utf-8') as stream:
         manual_rows = list(csv.reader(stream))
     assert manual_rows[1][:4] == ['A', '117', '42', '0']
@@ -346,6 +392,8 @@ def verify(window, proc, scratch):
     Desktop(backend='win32').window(handle=batch.handle).move_window(8, 8, 944, 1000)
     clean_capture(batch).save(evidence / 'manual-csv-result.png')
     print('EXE_MANUAL_CSV_PASS', csv_values, flush=True)
+    passed('manual_csv')
+    begin('layout')
     click(next(c for c in batch.descendants(control_type="Button") if c.window_text() == "Close"))
     import ctypes
     from ctypes import wintypes
@@ -419,17 +467,26 @@ def verify(window, proc, scratch):
             assert rect.height() < 65 * scale, (name, rect)
         clean_capture(window).save(evidence / f'main-{label}-{tag}.png')
         print('EXE_READABLE_HEADER_BADGE_PASS', label, tag, flush=True)
+    passed('layout')
 
 
 def main():
+    global Desktop
     if sys.platform != "win32":
         raise RuntimeError("Only supported on Windows")
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--archive', type=Path, default=ARCHIVE, help='Portable ZIP to verify')
     archive_path = parser.parse_args().archive.resolve()
-    if not archive_path.is_file():
-        raise FileNotFoundError(archive_path)
-    with tempfile.TemporaryDirectory(prefix="coordmaster-exe-verify-") as scratch:
+    proc = None
+    window = None
+    exit_code = 2
+    try:
+        from pywinauto import Desktop
+
+        if not archive_path.is_file():
+            raise FileNotFoundError(archive_path)
+        scratch = tempfile.mkdtemp(prefix="coordmaster-exe-verify-")
+        print("ISOLATED_EVIDENCE_DIR", scratch, flush=True)
         isolated = Path(scratch)
         with zipfile.ZipFile(archive_path) as archive:
             archive.extractall(isolated / "extracted")
@@ -440,21 +497,41 @@ def main():
         env = os.environ.copy()
         env["COORDMASTER_CONFIG_DIR"] = str(isolated / "preferences")
         proc = subprocess.Popen([str(exe)], cwd=scratch, env=env)
-        try:
-            window = Desktop(backend="uia").window(title="CoordMaster", process=proc.pid)
-            window.wait("visible", timeout=30)
-            print("EXE_BOOT_PASS", proc.pid, flush=True)
-            verify(window, proc, scratch)
-        finally:
-            if proc.poll() is None:
-                try:
-                    window.close()
-                    proc.wait(timeout=8)
-                except Exception:
-                    proc.terminate()
-                    proc.wait(timeout=8)
-            print("EXE_SHUTDOWN", proc.returncode, flush=True)
+        window = Desktop(backend="uia").window(title="CoordMaster", process=proc.pid)
+        window.wait("visible", timeout=30)
+        print("EXE_BOOT_PASS", proc.pid, flush=True)
+        verify(window, proc, scratch)
+        if proc.poll() is not None:
+            raise RuntimeError(f'EXE exited unexpectedly with code {proc.returncode}')
+    except (Blocked, ImportError) as exc:
+        if CURRENT and RESULTS[CURRENT] == 'NOT_RUN':
+            RESULTS[CURRENT] = 'BLOCKED'
+        print(f'BLOCKED: {exc}', flush=True)
+    except Exception as exc:
+        if CURRENT and RESULTS[CURRENT] == 'NOT_RUN':
+            RESULTS[CURRENT] = 'FAIL'
+        print(f'FAIL: {type(exc).__name__}: {exc}', flush=True)
+        exit_code = 1
+    finally:
+        if proc is not None:
+            try:
+                if proc.poll() is None:
+                    if window is not None:
+                        try:
+                            window.close()
+                            proc.wait(timeout=8)
+                        except Exception as exc:
+                            print(f'OWNED_WINDOW_CLOSE_FAILED: {exc}', flush=True)
+                    if proc.poll() is None:
+                        proc.terminate()
+                        proc.wait(timeout=8)
+                print("EXE_SHUTDOWN", proc.returncode, flush=True)
+            except Exception as exc:
+                print(f'FAIL: owned process cleanup: {exc}', flush=True)
+                exit_code = 1
+        report()
+    return exit_code
 
 
 if __name__ == "__main__":
-    main()
+    sys.exit(main())

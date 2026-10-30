@@ -799,6 +799,10 @@ class SignalHandler:
         dock.setVisible(checked)
         if checked:
             dock.refresh()
+            from PySide6.QtCore import QTimer
+            window = dock.window()
+            QTimer.singleShot(0, lambda: window.resizeDocks(
+                [dock], [int(window.height() * 0.38)], Qt.Vertical) if dock.isVisible() else None)
 
     def _refresh_map_dock(self) -> None:
         """perform_conversion 成功后刷新嵌入地图面板打点。

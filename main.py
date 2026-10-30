@@ -12,9 +12,19 @@ from ui import Ui_COORD  # 导入生成的UI类
 
 class MainWindow(QMainWindow):
     def __init__(self):
-        super(MainWindow, self).__init__()
+        super().__init__()
+        from PySide6.QtGui import QFont
+
+        # Pair a native, legible CJK interface face with a soft, modern Windows
+        # display face for the product brand; no extra font installation needed.
+        app_font = QFont("Microsoft YaHei UI", 11)
+        app_font.setFamilies(["Microsoft YaHei UI", "Segoe UI", "Microsoft YaHei"])
+        QApplication.instance().setFont(app_font)
         self.ui = Ui_COORD()
         self.ui.setupUi(self)
+        # Translated section headings should wrap rather than force the
+        # scrollable workspace wider on narrow or high-DPI screens.
+        self.ui.crsSectionTitle.setWordWrap(True)
         # Keep the Designer work area scrollable and the primary actions visible
         # at every scale, including the 640-logical-pixel half-screen layout.
         from PySide6.QtWidgets import QFrame, QHBoxLayout, QScrollArea, QVBoxLayout, QWidget
@@ -23,7 +33,7 @@ class MainWindow(QMainWindow):
         self.action_footer = QWidget(self)
         self.action_footer.setObjectName("actionFooter")
         footer_layout = QHBoxLayout(self.action_footer)
-        footer_layout.setContentsMargins(20, 8, 20, 8)
+        footer_layout.setContentsMargins(24, 12, 24, 12)
         footer_layout.setSpacing(12)
         for control in (self.ui.pushButton, self.ui.copyResult):
             self.ui.actionRow.removeWidget(control)
@@ -34,8 +44,18 @@ class MainWindow(QMainWindow):
         # A normal expanding layout keeps the Designer workspace centered while
         # leaving navigation and the fixed action footer full-width.
         from PySide6.QtWidgets import QSizePolicy
-        content.setMaximumWidth(1360)
+        content.setMaximumWidth(1260)
         content.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Preferred)
+        self.ui.workspaceLayout.setContentsMargins(24, 22, 24, 22)
+        self.ui.workspaceLayout.setSpacing(18)
+        self.ui.crsSelection.setSpacing(14)
+        self.ui.coordinateColumns.setSpacing(18)
+        for flow in (self.ui.verticalLayout_5, self.ui.verticalLayout_6,
+                     self.ui.verticalLayout_7, self.ui.verticalLayout_8,
+                     self.ui.verticalLayout_9, self.ui.verticalLayout_3):
+            flow.setSpacing(12)
+        for card in (self.ui.input_origin, self.ui.output_target):
+            card.setMinimumHeight(238)
         workspace_container = QWidget(self)
         workspace_container.setObjectName("workspaceContainer")
         centered = QHBoxLayout(workspace_container)
@@ -52,12 +72,39 @@ class MainWindow(QMainWindow):
         # coordinate content inside the scroll area.
         content.layout().removeItem(self.ui.navigationRow)
         navigation = QWidget(self)
+        navigation.setObjectName("navigationContent")
+        navigation.setMaximumWidth(1260)
         navigation.setLayout(self.ui.navigationRow)
-        self.ui.navigationRow.setContentsMargins(20, 12, 20, 4)
-        root_layout.addWidget(navigation)
+        self.ui.navigationRow.setContentsMargins(24, 16, 24, 16)
+        self.ui.navigationRow.setSpacing(18)
+        # The brand and content share the same centered width on large screens.
+        self.ui.navigationRow.removeWidget(self.ui.workspaceTitle)
+        brand = QWidget(navigation)
+        brand.setObjectName("brandBlock")
+        brand_layout = QHBoxLayout(brand)
+        brand_layout.setContentsMargins(0, 0, 0, 0)
+        brand_layout.setSpacing(10)
+        brand_font = QFont("Segoe UI Semibold", 18)
+        brand_font.setFamilies(["Segoe UI Semibold", "Segoe UI", "Microsoft YaHei UI"])
+        self.ui.workspaceTitle.setFont(brand_font)
+        brand_layout.addWidget(self.ui.workspaceTitle)
+        from PySide6.QtWidgets import QLabel
+        self.headerSubtitle = QLabel(brand)
+        self.headerSubtitle.setObjectName("headerSubtitle")
+        brand_layout.addWidget(self.headerSubtitle)
+        self.ui.navigationRow.insertWidget(0, brand)
+        header_shell = QWidget(self)
+        header_shell.setObjectName("navigationShell")
+        header_layout = QHBoxLayout(header_shell)
+        header_layout.setContentsMargins(0, 0, 0, 0)
+        header_layout.addStretch(1)
+        header_layout.addWidget(navigation, 100)
+        header_layout.addStretch(1)
+        root_layout.addWidget(header_shell)
         root_layout.addWidget(self.workspace_scroll, 1)
         root_layout.addWidget(self.action_footer)
         self.setCentralWidget(root)
+        self._help_dialog = None
         self.signals = SignalHandler(self.ui)
         self.ui.quit.triggered.connect(self.close)
         self.ui.copyResult.clicked.connect(self._copy_result)
@@ -70,7 +117,8 @@ class MainWindow(QMainWindow):
         self.ui.workspaceTitle.setWordWrap(False)
         self.manual_status.setWordWrap(False)
         self.manual_status.setSizePolicy(QSizePolicy.Minimum, QSizePolicy.Preferred)
-        footer_layout.insertWidget(0, self.manual_status, 1)
+        footer_layout.insertWidget(0, self.manual_status, 0)
+        footer_layout.insertStretch(1, 1)
         self.ui.sourceCrs.clicked.connect(lambda: self._choose_crs(True))
         self.ui.targetCrs.clicked.connect(lambda: self._choose_crs(False))
         self.ui.swapCrs.clicked.connect(self._swap_crs)
@@ -92,6 +140,8 @@ class MainWindow(QMainWindow):
         self.ui.copyResult.setShortcut("Ctrl+Shift+C")
         self.ui.mapNavigation.clicked.connect(self.signals.map_toggle_action.trigger)
         self.ui.helpNavigation.clicked.connect(self._about)
+        from PySide6.QtGui import QKeySequence, QShortcut
+        QShortcut(QKeySequence("F1"), self).activated.connect(self._about)
         self.signals.map_dock.visibilityChanged.connect(self.ui.mapNavigation.setChecked)
         self.menuBar().hide()
         self.ui.batchNavigation.clicked.connect(self.signals.show_batch_dialog)
@@ -102,8 +152,6 @@ class MainWindow(QMainWindow):
         from settings import load_display_preferences
         self.display_preferences = load_display_preferences()
         self._apply_theme(self.display_preferences.get("theme", 1))
-        from PySide6.QtGui import QFont
-        QApplication.instance().setFont(QFont("Segoe UI", 10))
         self.ui.coordinate_conversion.hide()
         self.ui.GCS_unit_1.hide()
         self.ui.GCS_unit_2.hide()
@@ -123,6 +171,13 @@ class MainWindow(QMainWindow):
             "离线坐标转换 · 跨基准转换请确认适用参数" if self.signals._current_lang == "zh"
             else "Offline coordinate conversion · verify applicable datum transformations"
         )
+        # Give the desktop layout comfortable proportions while respecting
+        # smaller laptop displays; narrow windows remain scrollable.
+        screen = QApplication.primaryScreen()
+        if screen is not None:
+            available = screen.availableGeometry()
+            self.resize(min(1100, int(available.width() * 0.88)),
+                        min(780, int(available.height() * 0.88)))
 
     def _layout_navigation(self):
         from PySide6.QtWidgets import QBoxLayout
@@ -153,6 +208,7 @@ class MainWindow(QMainWindow):
     def _apply_product_language(self):
         zh = self.signals._current_lang == "zh"
         self.setWindowTitle("CoordMaster")
+        self.headerSubtitle.setText("坐标转换" if zh else "Coordinate conversion")
         for name, chinese, english in (
             ("workspaceTitle", "CoordMaster · 单点转换", "CoordMaster · Single point"),
             ("batchNavigation", "批量转换", "Batch conversion"),
@@ -183,6 +239,7 @@ class MainWindow(QMainWindow):
         self.ui.lineEdit_6.setPlaceholderText("39.912055 / 39:54:43.39N")
         self.ui.lineEdit_7.setPlaceholderText("116.404167 / 116:24:15E")
         self.ui.lineEdit_8.setPlaceholderText("50.0")
+        self.ui.helpNavigation.setToolTip("F1 · 打开帮助中心" if zh else "F1 · Open help center")
         self.statusBar().showMessage(
             "离线坐标转换 · 跨基准转换请确认适用参数" if zh
             else "Offline coordinate conversion · verify applicable datum transformations"
@@ -200,115 +257,163 @@ class MainWindow(QMainWindow):
         from PySide6.QtCore import Qt
 
         dark = QApplication.styleHints().colorScheme() == Qt.ColorScheme.Dark
-        bg = "#17191d" if dark else "#f3f6fb"
-        surface = "#24272e" if dark else "#ffffff"
-        input_bg = "#2d323a" if dark else "#ffffff"
-        soft = "#303741" if dark else "#f3f7ff"
-        text = "#eff2f8" if dark else "#172334"
-        muted = "#aeb9c9" if dark else "#58677b"
-        border = "#465161" if dark else "#dce4ef"
-        accent = "#60a7ff" if dark else "#0866c5"
-        hover = "#343e4a" if dark else "#e8eef8"
+        bg = "#171b22" if dark else "#f4f6fa"
+        surface = "#242b35" if dark else "#ffffff"
+        input_bg = "#2b3440" if dark else "#fbfcff"
+        soft = "#303b49" if dark else "#f3f6fb"
+        text = "#eff3fa" if dark else "#1c293b"
+        muted = "#adbcd0" if dark else "#5e6d80"
+        border = "#48576b" if dark else "#dce4ef"
+        accent = "#75b2ff" if dark else "#1769d2"
+        hover = "#334155" if dark else "#ecf3fc"
         self.setStyleSheet(f"""
             QMainWindow, QWidget#centralwidget, QWidget#workspaceContainer {{
                 background: {bg}; color: {text};
             }}
+            QWidget#navigationShell {{
+                background: {surface}; border-bottom: 1px solid {border};
+            }}
+            QWidget#navigationContent, QWidget#brandBlock {{ background: transparent; }}
             QWidget#actionFooter {{ background: {surface}; border-top: 1px solid {border}; }}
-            QMenuBar, QMenu, QStatusBar {{ background: {surface}; color: {text}; }}
+            QMenuBar, QMenu, QStatusBar {{
+                background: {surface}; color: {muted}; font-size: 13px;
+            }}
+            QStatusBar {{ padding: 3px 8px 5px; min-height: 22px; }}
             QDockWidget {{ color: {text}; background: {surface}; }}
             QDockWidget::title {{ background: {soft}; color: {text};
-                padding: 7px 12px; border-bottom: 1px solid {border}; }}
-            QLabel#workspaceTitle {{ font-size: 22px; font-weight: 650; }}
-            QLabel#crsSectionTitle {{ font-size: 13px; font-weight: 650; padding-top: 6px; }}
-            QLabel#sourceCrsLabel, QLabel#targetCrsLabel {{ color: {muted}; font-size: 12px; }}
+                padding: 10px 14px; border-bottom: 1px solid {border}; }}
+            QLabel {{ color: {text}; font-size: 15px; }}
+            QLabel#workspaceTitle {{
+                font-size: 22px; font-weight: 600; color: {text};
+            }}
+            QLabel#headerSubtitle {{ color: {muted}; font-size: 13px; }}
+            QLabel#crsSectionTitle {{
+                font-size: 17px; font-weight: 600; padding-top: 3px;
+            }}
+            QLabel#sourceCrsLabel, QLabel#targetCrsLabel {{
+                color: {muted}; font-size: 14px; font-weight: 500;
+            }}
             QGroupBox#input_origin, QGroupBox#output_target,
             QGroupBox#settingsGeneral, QGroupBox#settingsProfessional {{
                 background: {surface}; border: 1px solid {border};
-                border-radius: 9px; margin-top: 0px; padding: 30px 12px 12px;
-                font-weight: 600;
+                border-radius: 8px; margin-top: 0px; padding: 34px 16px 16px;
+                font-size: 16px; font-weight: 600; color: {text};
             }}
             QGroupBox#input_origin::title, QGroupBox#output_target::title,
             QGroupBox#settingsGeneral::title, QGroupBox#settingsProfessional::title {{
                 subcontrol-origin: padding; subcontrol-position: top left;
-                left: 13px; padding: 0 5px; background: {surface};
+                top: 8px; left: 16px; padding: 0; background: transparent;
             }}
             QLineEdit, QComboBox {{
                 background: {input_bg}; color: {text}; border: 1px solid {border};
-                border-radius: 6px; min-height: 30px; padding: 3px 8px;
+                border-radius: 9px; min-height: 34px; padding: 4px 11px;
+                font-size: 15px;
                 selection-background-color: {accent};
             }}
             QLineEdit:focus, QComboBox:focus {{ border: 1px solid {accent}; }}
             QLineEdit:read-only {{ background: {soft}; }}
-            QPushButton {{ min-height: 30px; padding: 5px 12px; }}
+            QPushButton {{
+                color: {text}; background: {surface}; border: 1px solid {border};
+                border-radius: 10px; min-height: 34px; padding: 6px 14px;
+                font-size: 14px; font-weight: 500;
+            }}
+            QPushButton:hover {{ background: {hover}; border-color: {muted}; }}
+            QPushButton:disabled {{
+                color: {muted}; background: {soft}; border-color: {border};
+            }}
             QPushButton#sourceCrs, QPushButton#targetCrs {{
                 text-align: left; background: {surface}; color: {text};
-                border: 1px solid {border}; border-radius: 8px;
-                min-height: 54px; padding: 8px 14px; font-weight: 600;
+                border: 1px solid {border}; border-radius: 12px;
+                min-height: 55px; padding: 8px 15px;
+                font-size: 15px; font-weight: 500;
             }}
             QPushButton#sourceCrs:hover, QPushButton#targetCrs:hover {{
                 border-color: {accent}; background: {hover};
             }}
             QPushButton#swapCrs {{
                 color: {accent}; background: {surface}; border: 1px solid {border};
-                border-radius: 7px; max-width: 46px; min-width: 46px;
-                min-height: 38px; font-size: 18px; font-weight: 600;
+                border-radius: 11px; max-width: 46px; min-width: 46px;
+                min-height: 42px; font-size: 19px; font-weight: 600;
             }}
             QPushButton#batchNavigation, QPushButton#mapNavigation,
             QPushButton#settingsNavigation, QPushButton#helpNavigation {{
-                color: {text}; background: transparent;
-                border: 1px solid transparent; border-radius: 6px;
-                padding: 5px 12px;
+                color: {text}; background: {soft};
+                border: 1px solid {border}; border-radius: 11px;
+                min-height: 36px; padding: 5px 15px;
+                font-size: 14px; font-weight: 500;
             }}
             QPushButton#batchNavigation:hover, QPushButton#mapNavigation:hover,
             QPushButton#settingsNavigation:hover, QPushButton#helpNavigation:hover {{
-                background: {hover};
+                color: {accent}; background: {hover}; border-color: {accent};
             }}
-            QPushButton#mapNavigation:checked {{ color: {accent}; background: {hover}; }}
+            QPushButton#batchNavigation:focus, QPushButton#mapNavigation:focus,
+            QPushButton#settingsNavigation:focus, QPushButton#helpNavigation:focus {{
+                border-color: {accent};
+            }}
+            QPushButton#mapNavigation:checked {{
+                color: {accent}; background: {hover}; border-color: {accent};
+            }}
             QPushButton#pushButton {{
-                color: white; background: #0967ce; border: 1px solid #0967ce;
-                border-radius: 6px; font-weight: 600; padding: 6px 20px;
+                color: white; background: #1769d2; border: 1px solid #1769d2;
+                border-radius: 11px; font-weight: 600; padding: 8px 23px;
+                min-height: 39px; font-size: 15px;
             }}
-            QPushButton#pushButton:hover {{ background: #187de3; }}
+            QPushButton#pushButton:hover {{ background: #2b7de3; }}
             QPushButton#copyResult {{
                 color: {text}; background: {surface}; border: 1px solid {border};
-                border-radius: 6px; padding: 6px 16px;
+                border-radius: 11px; padding: 8px 19px;
+                min-height: 39px; font-size: 15px;
             }}
             QPushButton#copyResult:hover {{ background: {hover}; }}
+            QPushButton#copyResult:disabled {{
+                color: {muted}; background: {soft}; border-color: {border};
+            }}
             QPushButton#detailsToggle {{
                 text-align: left; color: {muted}; background: {surface};
-                border: 1px solid {border}; border-radius: 7px; min-height: 32px;
+                border: 1px solid {border}; border-radius: 10px; min-height: 35px;
             }}
             QPushButton#detailsToggle:checked {{ color: {accent}; }}
             QLabel#operationStatus {{
                 color: {muted}; background: {surface}; border: 1px solid {border};
-                border-radius: 7px; padding: 12px;
+                border-radius: 11px; padding: 14px;
+            }}
+            QLabel#manualOperationStatus {{
+                color: {muted}; background: {soft}; border: 1px solid {border};
+                border-radius: 10px; padding: 8px 12px; font-size: 13px;
             }}
         """)
         # Dialogs are separate top-level windows; style them as well as the work area.
         QApplication.instance().setStyleSheet(f"""
             QDialog {{ background: {bg}; color: {text}; }}
-            QDialog QLabel, QDialog QCheckBox {{ color: {text}; }}
+            QDialog QLabel, QDialog QCheckBox {{
+                color: {text}; font-size: 14px;
+            }}
             QDialog QGroupBox {{
                 background: {surface}; color: {text};
-                border: 1px solid {border}; border-radius: 9px;
-                margin-top: 0px; padding: 30px 10px 10px;
+                border: 1px solid {border}; border-radius: 8px;
+                margin-top: 0px; padding: 33px 14px 14px;
+                font-size: 15px;
             }}
             QDialog QGroupBox::title {{
                 subcontrol-origin: padding; subcontrol-position: top left;
-                left: 12px; padding: 0 5px; background: {surface};
-                font-weight: 600;
+                top: 8px; left: 14px; padding: 0; background: transparent;
+                font-weight: 650;
             }}
             QDialog QLineEdit, QDialog QComboBox, QDialog QPlainTextEdit,
             QDialog QListWidget, QDialog QTableWidget {{
                 background: {input_bg}; color: {text};
-                border: 1px solid {border}; border-radius: 6px;
+                border: 1px solid {border}; border-radius: 9px;
+                font-size: 14px;
                 selection-background-color: {accent};
             }}
-            QDialog QLineEdit, QDialog QComboBox {{ min-height: 30px; padding: 3px 8px; }}
+            QDialog QLineEdit, QDialog QComboBox {{
+                min-height: 34px; padding: 4px 10px;
+            }}
             QDialog QPushButton {{
                 background: {surface}; color: {text};
-                border: 1px solid {border}; border-radius: 6px;
-                min-height: 30px; padding: 5px 12px;
+                border: 1px solid {border}; border-radius: 10px;
+                min-height: 34px; padding: 6px 14px;
+                font-size: 14px;
             }}
             QDialog QComboBox {{ padding-right: 28px; }}
             QDialog QComboBox::drop-down {{
@@ -322,8 +427,10 @@ class MainWindow(QMainWindow):
             QDialog QComboBox:hover, QDialog QLineEdit:hover {{ border-color: {muted}; }}
             QDialog QComboBox:focus, QDialog QLineEdit:focus,
             QDialog QPushButton:focus {{ border: 1px solid {accent}; }}
-            QDialog QDoubleSpinBox {{ background: {input_bg}; color: {text};
-                min-height: 30px; }}
+            QDialog QDoubleSpinBox {{
+                background: {input_bg}; color: {text};
+                min-height: 34px; font-size: 14px;
+            }}
             QDialog QDoubleSpinBox QLineEdit {{
                 background: transparent; color: {text}; border: none;
                 border-radius: 0px; padding: 0px; min-height: 0px;
@@ -338,14 +445,29 @@ class MainWindow(QMainWindow):
                 min-height: 38px; text-align: left;
             }}
             QDialog QPushButton#crsDefinitionToggle {{
-                color: {accent}; background: transparent;
-                border: none; text-align: left;
+                color: {accent}; background: {surface};
+                border: 1px solid {border}; border-radius: 10px;
+                min-height: 32px; padding: 4px 12px; text-align: left;
+            }}
+            QDialog QPushButton#crsDefinitionToggle:hover {{
+                border-color: {accent}; background: {hover};
             }}
             QDialog QLabel#crsSummary {{ color: {muted}; padding: 5px 2px; }}
         """)
+        if self._help_dialog is not None:
+            self._help_dialog.apply_theme()
 
     def _settings(self):
-        from PySide6.QtWidgets import QComboBox, QDialog, QFormLayout, QGroupBox, QLabel, QPushButton, QVBoxLayout
+        from PySide6.QtWidgets import (
+            QComboBox,
+            QDialog,
+            QFormLayout,
+            QGroupBox,
+            QLabel,
+            QPushButton,
+            QVBoxLayout,
+            QWidget,
+        )
 
         from i18n import apply_language, save_pref
         zh = self.signals._current_lang == "zh"
@@ -369,14 +491,31 @@ class MainWindow(QMainWindow):
         theme = QComboBox()
         theme.addItems(["系统", "浅色", "深色"] if zh else ["System", "Light", "Dark"])
         theme.setCurrentIndex(self.display_preferences.get("theme", 1))
-        form.addRow("语言" if zh else "Language", language)
-        form.addRow("外观" if zh else "Appearance", theme)
+        def setting_label(title, description):
+            box = QWidget()
+            column = QVBoxLayout(box)
+            column.setContentsMargins(0, 0, 0, 0)
+            column.setSpacing(2)
+            label = QLabel(title)
+            detail = QLabel(description)
+            detail.setWordWrap(True)
+            detail.setObjectName('settingsDescription')
+            column.addWidget(label)
+            column.addWidget(detail)
+            return box, label, detail
+
+        language_box, language_label, language_description = setting_label(
+            '语言' if zh else 'Language', '界面显示语言' if zh else 'Interface display language')
+        theme_box, theme_label, theme_description = setting_label(
+            '外观' if zh else 'Appearance', '选择系统、浅色或深色' if zh else 'Choose system, light or dark')
+        form.addRow(language_box, language)
+        form.addRow(theme_box, theme)
         layout.addWidget(general)
         professional = QGroupBox("专业工具" if zh else "Professional tools")
         professional.setObjectName("settingsProfessional")
-        pro_layout = QVBoxLayout(professional)
-        pro_layout.setContentsMargins(18, 22, 18, 14)
-        pro_layout.setSpacing(8)
+        pro_layout = QFormLayout(professional)
+        pro_layout.setContentsMargins(12, 8, 12, 12)
+        pro_layout.setSpacing(10)
         layout.addWidget(professional)
 
         def change_language(index):
@@ -389,10 +528,16 @@ class MainWindow(QMainWindow):
             header.setText("偏好设置" if chinese else "Preferences")
             general.setTitle("常规" if chinese else "General")
             professional.setTitle("专业工具" if chinese else "Professional tools")
-            form.labelForField(language).setText("语言" if chinese else "Language")
-            form.labelForField(theme).setText("外观" if chinese else "Appearance")
+            language_label.setText("语言" if chinese else "Language")
+            language_description.setText('界面显示语言' if chinese else 'Interface display language')
+            theme_label.setText("外观" if chinese else "Appearance")
+            theme_description.setText('选择系统、浅色或深色' if chinese else 'Choose system, light or dark')
             for item, title in enumerate(["系统", "浅色", "深色"] if chinese else ["System", "Light", "Dark"]):
                 theme.setItemText(item, title)
+            projection_label.setText('投影参数' if chinese else 'Projection')
+            projection_description.setText('配置现有投影选项' if chinese else 'Configure projection options')
+            parameters_label.setText('手动七参数' if chinese else 'Manual Helmert')
+            parameters_description.setText('编辑参数和操作模式' if chinese else 'Edit parameters and operation mode')
             parameters.setText("基准转换参数…" if chinese else "Datum transformation parameters…")
             projection.setText("投影参数…" if chinese else "Projection parameters…")
             close.setText("关闭" if chinese else "Close")
@@ -409,10 +554,14 @@ class MainWindow(QMainWindow):
         theme.currentIndexChanged.connect(change_theme)
         projection = QPushButton("投影参数…" if zh else "Projection parameters…")
         projection.clicked.connect(self.signals.show_projection_dialog)
-        pro_layout.addWidget(projection)
+        projection_box, projection_label, projection_description = setting_label(
+            '投影参数' if zh else 'Projection', '配置现有投影选项' if zh else 'Configure projection options')
+        pro_layout.addRow(projection_box, projection)
         parameters = QPushButton("基准转换参数…" if zh else "Datum transformation parameters…")
         parameters.clicked.connect(self.signals.show_datum_dialog)
-        pro_layout.addWidget(parameters)
+        parameters_box, parameters_label, parameters_description = setting_label(
+            '手动七参数' if zh else 'Manual Helmert', '编辑参数和操作模式' if zh else 'Edit parameters and operation mode')
+        pro_layout.addRow(parameters_box, parameters)
         close = QPushButton("关闭" if zh else "Close")
         close.clicked.connect(dialog.accept)
         layout.addWidget(close)
@@ -542,20 +691,23 @@ class MainWindow(QMainWindow):
             self.statusBar().showMessage("结果已复制" if self.signals._current_lang == "zh" else "Results copied", 4000)
 
     def _about(self):
-        from PySide6.QtWidgets import QMessageBox
-        zh = self.signals._current_lang == "zh"
-        body = (
-            "CoordMaster — 离线坐标转换\n"
-            "支持地理坐标、ECEF、投影坐标与批量 CSV。\n"
-            "经纬度可输入十进制度或 DMS。\n"
-            "跨基准转换请核对适用区域和转换参数。"
-            if zh else
-            "CoordMaster — Offline coordinate conversion\n"
-            "Supports geographic, ECEF, projected coordinates and batch CSV.\n"
-            "Enter decimal degrees or DMS.\n"
-            "Verify the area and parameters for datum transformations."
-        )
-        QMessageBox.about(self, "CoordMaster", body)
+        from help_dialog import HelpDialog
+
+        language = self.signals._current_lang
+        if self._help_dialog is not None and self._help_dialog.language != language:
+            previous = self._help_dialog
+            selected_page = previous.navigation.currentRow()
+            geometry = previous.geometry()
+            previous.close()
+            previous.deleteLater()
+            self._help_dialog = HelpDialog(language, self)
+            self._help_dialog.setGeometry(geometry)
+            self._help_dialog.navigation.setCurrentRow(selected_page)
+        elif self._help_dialog is None:
+            self._help_dialog = HelpDialog(language, self)
+        self._help_dialog.show()
+        self._help_dialog.raise_()
+        self._help_dialog.activateWindow()
 
 
 def main():

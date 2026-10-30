@@ -43,7 +43,7 @@ requires = ["setuptools>=77", "wheel"]
 build-backend = "setuptools.build_meta"
 
 [tool.setuptools]
-py-modules = ["core", "cli", "csv_io", "settings", "main", "ui", "crs_dialog", "signals", "i18n", "batch_dialog", "datum_dialog", "map_preview"]
+py-modules = ["core", "cli", "csv_io", "settings", "main", "ui", "crs_dialog", "signals", "i18n", "batch_dialog", "datum_dialog", "map_preview", "help_dialog"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

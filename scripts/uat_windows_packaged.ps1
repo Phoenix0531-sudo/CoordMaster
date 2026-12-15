@@ -380,12 +380,38 @@ try {
                         throw "Reopened Helmert value differs: $name actual=$actual"
                     }
                 }
-                Write-Output 'PACKAGED_HELMERT_REOPEN_VALUES_PASS'
-                $closeAgain = @(Get-Buttons $reopenWindow | Where-Object { $_.Current.Name -eq '取消' }) |
-                    Select-Object -First 1
-                Click-OwnWindowButton $reopenWindow $closeAgain
+                $reopenedToggle = @($reopenControls | Where-Object {
+                    $_.Current.ControlType -eq [System.Windows.Automation.ControlType]::CheckBox -and
+                    $_.Current.Name -like '*启用手动七参数*'
+                })
+                if ($reopenedToggle.Count -ne 1) { throw 'BLOCKED: reopened mode checkbox not uniquely accessible' }
+                $mode = $reopenedToggle[0].GetCurrentPattern([System.Windows.Automation.TogglePattern]::Pattern)
+                if ($mode.Current.ToggleState -ne [System.Windows.Automation.ToggleState]::Off) {
+                    throw 'Saving a draft unexpectedly enabled manual mode'
+                }
+                Write-Output 'PACKAGED_HELMERT_REOPEN_VALUES_PASS_MANUAL_MODE_OFF'
+                $mode.Toggle()
+                $apply = @(Get-Buttons $reopenWindow | Where-Object { $_.Current.Name -eq '应用模式' })
+                if ($apply.Count -ne 1) { throw 'BLOCKED: Apply mode button not uniquely accessible' }
+                Click-OwnWindowButton $reopenWindow $apply[0]
+                for ($attempt = 0; $attempt -lt 40; $attempt++) {
+                    if ($reopenWindow -notin [CoordTestNative]::VisibleWindows([uint32]$process.Id)) { break }
+                    Start-Sleep -Milliseconds 150
+                }
+                if ($reopenWindow -in [CoordTestNative]::VisibleWindows([uint32]$process.Id)) {
+                    throw 'BLOCKED: Apply mode did not close the owned editor'
+                }
+                $mainRoot = [System.Windows.Automation.AutomationElement]::FromHandle($mainWindow)
+                $badge = @($mainRoot.FindAll([System.Windows.Automation.TreeScope]::Descendants,
+                    [System.Windows.Automation.Condition]::TrueCondition) | Where-Object {
+                        ($_.Current.AutomationId -eq 'manualOperationStatus' -or
+                            $_.Current.AutomationId.EndsWith('.manualOperationStatus')) -and
+                        $_.Current.Name -eq '七参数 · forward'
+                    })
+                if ($badge.Count -ne 1) { throw 'BLOCKED: explicit activation badge not observable' }
+                Write-Output 'PACKAGED_HELMERT_EXPLICIT_MODE_BADGE_OBSERVED'
                 $scenarioStatus = 'BLOCKED'
-                $scenarioDetail = 'Draft readback completed; active-mode invariance, explicit activation, direction/convention UI readback and fresh-process restart are not verified'
+                $scenarioDetail = 'Draft and activation badge checked; direction/convention UI readback and same-config fresh-process restart remain unverified'
             } else {
                 $expectedValues = @{
                     'dx (m)' = 12.25; 'dy (m)' = -4.5; 'dz (m)' = 0.125

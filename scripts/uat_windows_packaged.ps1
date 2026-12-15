@@ -75,6 +75,12 @@ function Get-Buttons($window) {
 }
 
 function Click-OwnWindowButton($window, $button) {
+    $ownerPid = [uint32]0
+    if (-not $button -or $process.HasExited -or
+        -not [CoordTestNative]::GetWindowThreadProcessId($window, [ref]$ownerPid) -or
+        $ownerPid -ne $process.Id -or $button.Current.ProcessId -ne $process.Id) {
+        throw 'BLOCKED: click target is missing or does not belong to the launched process'
+    }
     $box = $button.Current.BoundingRectangle
     if ($box.IsEmpty) { throw "Cannot click a button without an accessible bounding rectangle" }
     $point = New-Object CoordTestPoint
@@ -124,6 +130,8 @@ if ($Scenario -eq 'datum_reopen') {
 Write-Output "PACKAGED_UAT_CONFIG_RETAINED=$tempDir"
 $oldConfig = $env:COORDMASTER_CONFIG_DIR
 $oldScale = $env:QT_SCALE_FACTOR
+$oldProjNetwork = $env:PROJ_NETWORK
+$env:PROJ_NETWORK = 'OFF'
 $env:COORDMASTER_CONFIG_DIR = $tempDir
 $env:QT_SCALE_FACTOR = $Scale.ToString([System.Globalization.CultureInfo]::InvariantCulture)
 $process = $null
@@ -711,6 +719,7 @@ try {
 } finally {
     $env:COORDMASTER_CONFIG_DIR = $oldConfig
     $env:QT_SCALE_FACTOR = $oldScale
+    $env:PROJ_NETWORK = $oldProjNetwork
     if ($null -ne $process) {
         try {
             $process.Refresh()

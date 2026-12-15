@@ -86,8 +86,9 @@ def main(archive: Path) -> None:
             for path in contents
             if path.startswith(prefix + "_internal/") and path.lower().endswith(".dll")
         }
-        if len(inventory) != len(actual_dlls):
-            raise RuntimeError("DLL inventory and actual ZIP DLL count differ")
+        inventory_paths = [library["path"] for library in inventory]
+        if len(inventory_paths) != len(set(inventory_paths)) or set(inventory_paths) != set(actual_dlls):
+            raise RuntimeError("DLL inventory must list every packaged DLL exactly once")
         for library in inventory:
             name = library["path"]
             if name not in actual_dlls:

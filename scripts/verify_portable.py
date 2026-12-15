@@ -68,6 +68,8 @@ def click(button):
 
 
 def modal(pid, phrase, timeout=12):
+    from pywinauto import Desktop
+
     end = time.monotonic() + timeout
     while time.monotonic() < end:
         for item in Desktop(backend="win32").windows(process=pid, visible_only=True):

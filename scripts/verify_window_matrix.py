@@ -1,4 +1,5 @@
 """Supplemental Windows EXE layout checks against the existing portable ZIP."""
+import argparse
 import ctypes
 import os
 import subprocess
@@ -8,11 +9,17 @@ import zipfile
 from ctypes import wintypes
 from pathlib import Path
 
-from pywinauto import Desktop
-from verify_portable import ARCHIVE, ROOT, click, control, modal
+from verify_portable import clean_capture, click, control, modal
 
 
 def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--archive', type=Path, required=True, help='Exact portable ZIP to verify')
+    args = parser.parse_args()
+    if not __debug__:
+        parser.error('Verification requires Python assertions; disable optimized mode')
+    from pywinauto import Desktop
+
     user = ctypes.windll.user32
     user.ShowWindow.argtypes = [wintypes.HWND, ctypes.c_int]
     user.ShowWindow.restype = wintypes.BOOL
@@ -20,10 +27,10 @@ def main():
     user.IsZoomed.restype = wintypes.BOOL
     user.SetWindowPos.argtypes = [wintypes.HWND, wintypes.HWND, ctypes.c_int,
                                  ctypes.c_int, ctypes.c_int, ctypes.c_int, ctypes.c_uint]
-    evidence = ROOT / 'build' / 'qa-evidence'
-    evidence.mkdir(parents=True, exist_ok=True)
+    evidence = Path(tempfile.mkdtemp(prefix='coordmaster-matrix-evidence-'))
+    print('ISOLATED_EVIDENCE_DIR', evidence, flush=True)
     with tempfile.TemporaryDirectory(prefix='coordmaster-matrix-') as temp:
-        with zipfile.ZipFile(ARCHIVE) as archive:
+        with zipfile.ZipFile(args.archive.resolve()) as archive:
             assert archive.testzip() is None
             archive.extractall(temp)
         exe = Path(temp) / 'CoordMaster' / 'CoordMaster.exe'
@@ -96,10 +103,7 @@ def main():
                     click(control(window, 'pushButton', 'Button'))
                     assert control(window, 'copyResult').is_enabled()
                     filename = f'{label}-map-{"open" if opened else "closed"}.png'
-                    # Keep taskbar hover previews out of real desktop captures.
-                    user.SetCursorPos(450, 70)
-                    time.sleep(1.2)
-                    window.capture_as_image().save(evidence / filename)
+                    clean_capture(window).save(evidence / filename)
                     print('MATRIX_PASS', filename, rect, flush=True)
             print('ZIP_CRC_PASS', flush=True)
         finally:

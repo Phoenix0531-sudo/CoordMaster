@@ -1,4 +1,5 @@
 """Independent portable EXE restart checks; never uses real user preferences."""
+import argparse
 import json
 import os
 import subprocess
@@ -7,14 +8,15 @@ import time
 import zipfile
 from pathlib import Path
 
-import win32api
-import win32con
-import win32gui
-from pywinauto import Desktop
-from verify_portable import ARCHIVE, click, control, modal
+from verify_portable import click, control, modal
 
 
 def choose(combo, text, pid):
+    import win32api
+    import win32con
+    import win32gui
+    from pywinauto import Desktop
+
     combo.expand()
     item = next(c for w in Desktop(backend='uia').windows(process=pid)
                 for c in w.descendants(control_type='ListItem') if c.window_text() == text)
@@ -30,9 +32,16 @@ def choose(combo, text, pid):
 
 
 def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--archive', type=Path, required=True, help='Exact portable ZIP to verify')
+    args = parser.parse_args()
+    if not __debug__:
+        parser.error('Verification requires Python assertions; disable optimized mode')
+    from pywinauto import Desktop
+
     with tempfile.TemporaryDirectory(prefix='coordmaster-persistence-') as tmp:
         root = Path(tmp)
-        with zipfile.ZipFile(ARCHIVE) as z:
+        with zipfile.ZipFile(args.archive.resolve()) as z:
             assert z.testzip() is None
             z.extractall(root / 'app')
         exe = root / 'app/CoordMaster/CoordMaster.exe'

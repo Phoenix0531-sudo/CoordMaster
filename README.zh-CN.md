@@ -1,6 +1,12 @@
 <p align="center"><img src="logos/export/logo-192.png" width="88" height="88" alt="CoordMaster 图标"></p>
 <h1 align="center">CoordMaster</h1>
 <p align="center"><strong>Windows 离线坐标转换工具</strong></p>
+<p align="center">
+  <a href="#快速开始"><img src="https://img.shields.io/badge/Platform-Windows%20x64-2563EB?style=flat-square" alt="Windows x64"></a>
+  <a href="#快速开始"><img src="https://img.shields.io/badge/Python-3.12%2B-2563EB?style=flat-square" alt="Python 3.12 或更新版本"></a>
+  <a href="https://proj.org/"><img src="https://img.shields.io/badge/Engine-PROJ-111827?style=flat-square" alt="PROJ 转换引擎"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-111827?style=flat-square" alt="MIT 许可证"></a>
+</p>
 <p align="center"><a href="README.md">English</a> · 简体中文</p>
 <p align="center"><a href="#快速开始">快速开始</a> · <a href="#批量-csv">批量 CSV</a> · <a href="#命令行">CLI</a> · <a href="https://github.com/Phoenix0531-sudo/CoordMaster/releases">发布记录</a> · <a href="LICENSE">MIT 许可证</a></p>
 

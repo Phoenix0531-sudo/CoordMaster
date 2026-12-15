@@ -1,6 +1,12 @@
 <p align="center"><img src="logos/export/logo-192.png" width="88" height="88" alt="CoordMaster logo"></p>
 <h1 align="center">CoordMaster</h1>
 <p align="center"><strong>Offline coordinate conversion for Windows</strong></p>
+<p align="center">
+  <a href="#quick-start"><img src="https://img.shields.io/badge/Platform-Windows%20x64-2563EB?style=flat-square" alt="Windows x64"></a>
+  <a href="#quick-start"><img src="https://img.shields.io/badge/Python-3.12%2B-2563EB?style=flat-square" alt="Python 3.12 or newer"></a>
+  <a href="https://proj.org/"><img src="https://img.shields.io/badge/Engine-PROJ-111827?style=flat-square" alt="Powered by PROJ"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-111827?style=flat-square" alt="MIT license"></a>
+</p>
 <p align="center">English · <a href="README.zh-CN.md">简体中文</a></p>
 <p align="center"><a href="#quick-start">Quick start</a> · <a href="#batch-csv">Batch CSV</a> · <a href="#command-line">CLI</a> · <a href="https://github.com/Phoenix0531-sudo/CoordMaster/releases">Releases</a> · <a href="LICENSE">MIT license</a></p>
 

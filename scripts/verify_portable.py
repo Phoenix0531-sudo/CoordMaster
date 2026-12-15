@@ -21,7 +21,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 ARCHIVE = ROOT / "dist" / "CoordMaster-Windows-x64.zip"
 SCENARIOS = ('ecef', 'crs', 'csv_append', 'csv_same_path', 'csv_overwrite', 'csv_legacy', 'settings',
-             'help_navigation', 'manual_single', 'manual_csv', 'layout')
+             'help_navigation', 'map_dock', 'manual_single', 'manual_csv', 'layout')
 RESULTS = dict.fromkeys(SCENARIOS, 'NOT_RUN')
 CURRENT = None
 
@@ -43,7 +43,7 @@ def passed(name):
 def report():
     for name, status in RESULTS.items():
         print(f'SCENARIO {name} {status}', flush=True)
-    for name in ('csv_inflight_cancel', 'helmert_draft_activation_restart', 'help_shortcuts_about', 'map_dock'):
+    for name in ('csv_inflight_cancel', 'helmert_draft_activation_restart', 'help_shortcuts_about', 'map_resize_offline'):
         print(f'SCENARIO {name} NOT_RUN: no complete assertion', flush=True)
     print('RC5_OVERALL=INCOMPLETE', flush=True)
 
@@ -154,6 +154,20 @@ def verify_help_navigation(window, pid):
                for label in guide.descendants(control_type='Text')), 'Filtered topic page did not change'
     click(control(guide, 'helpCloseButton', 'Button'))
     guide.wait_not('visible', timeout=5)
+
+
+def verify_map_dock(window):
+    def visible_legends():
+        return [item for item in window.descendants(control_type='Text')
+                if item.is_visible() and item.window_text().startswith('Blue: input · Red: output')]
+
+    assert not visible_legends(), 'Map legend visible before opening the dock'
+    toggle = control(window, 'mapNavigation', 'Button')
+    click(toggle)
+    if len(visible_legends()) != 1:
+        raise Blocked('converted-point legend not uniquely observable inside the main window')
+    click(control(window, 'mapNavigation', 'Button'))
+    assert not visible_legends(), 'Map legend remains visible after closing the dock'
 
 
 def verify(window, proc, scratch):
@@ -422,6 +436,9 @@ def verify(window, proc, scratch):
     clean_capture(window).save(evidence / "manual-single-result.png")
     print("EXE_MANUAL_SINGLE_PASS", actual, flush=True)
     passed('manual_single')
+    begin('map_dock')
+    verify_map_dock(window)
+    passed('map_dock')
     begin('manual_csv')
     click(control(window, "targetCrs", "Button"))
     picker = modal(proc.pid, "coordinate")

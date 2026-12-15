@@ -669,9 +669,6 @@ class SignalHandler:
         map_action.triggered.connect(self.show_map_preview)
         self.ui.menu.addAction(map_action)
 
-        # Phase 4 升级：嵌入主窗右侧的常驻离线地图面板（MapPreviewDock），
-        # 与上面弹窗 MapPreviewDialog 共享 _MapCanvas。程序期 addDockWidget 不动
-        # ui.py。每次 perform_conversion 成功后 _refresh_map_dock() 自动打点。
         self._attach_map_dock()
         # P0 修复：平面源页 input_PCS 只设计了 x/y 两个输入（lineEdit_9/10），
         # 但 perform_conversion 读 self.ui.lineEdit_11 作高程 h —— 缺该字段时 GUI 选
@@ -756,13 +753,9 @@ class SignalHandler:
         dlg.exec()
 
     def show_map_preview(self):
-        """打开离线地图预览对话框（Phase 4）。"""
-        # 延迟 import 避免在模块顶层加载地图 widget。parent=None：SignalHandler
-        # 持 self.ui 而非 QMainWindow，拿不到可用 parent，top-level 模态足够。
-        from map_preview import MapPreviewDialog
-
-        dlg = MapPreviewDialog(self)
-        dlg.exec()
+        if self.map_dock is not None:
+            self._toggle_map_dock(True)
+            self.map_dock.editor_toggle.setChecked(True)
 
     def _attach_map_dock(self):
         """在主窗右侧嵌入常驻离线地图面板 (MapPreviewDock)。

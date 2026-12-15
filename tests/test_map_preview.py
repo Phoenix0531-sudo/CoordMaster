@@ -90,13 +90,12 @@ def test_out_of_range_points_are_clipped(app_and_window):
 # 3. Dialog loads captured geodetic points with correct colors
 # --------------------------------------------------------------------------
 def test_dialog_loads_captured_geodetic_points(app_and_window):
-    from map_preview import MapPreviewDialog
-
     sh = app_and_window.signals
     sh.last_input_geodetic = (116.4, 39.9)
     sh.last_output_geodetic = (117.0, 40.0)
 
-    dlg = MapPreviewDialog(sh)
+    dlg = sh.map_dock
+    dlg.refresh()
     pts = list(dlg.canvas._points)
     # Two points, input first (blue), output second (red).
     assert len(pts) == 2, pts
@@ -108,25 +107,23 @@ def test_dialog_loads_captured_geodetic_points(app_and_window):
 # 4. No geodetic captured → status hint, no crash
 # --------------------------------------------------------------------------
 def test_dialog_no_captured_point_surfaces_hint(app_and_window):
-    from map_preview import MapPreviewDialog
-
     sh = app_and_window.signals
     sh.last_input_geodetic = None
     sh.last_output_geodetic = None
 
-    dlg = MapPreviewDialog(sh)
+    dlg = sh.map_dock
+    dlg.refresh()
     assert dlg.canvas._points == []
-    assert "尚无经纬记录" in dlg.status.text()
+    assert "暂无可定位" in dlg.status.text()
 
 
 # --------------------------------------------------------------------------
 # 5. Non-numeric manual entry surfaces error, no exception
 # --------------------------------------------------------------------------
 def test_dialog_manual_non_numeric_surfaces_error(app_and_window):
-    from map_preview import MapPreviewDialog
-
     sh = app_and_window.signals
-    dlg = MapPreviewDialog(sh)
+    dlg = sh.map_dock
+    dlg.refresh()
     n_before = len(dlg.canvas._points)
     dlg.lon_edit.setText("not a number")
     dlg.lat_edit.setText("also bad")
@@ -207,85 +204,25 @@ def test_perform_conversion_ecef_to_geodetic_captures_output_geodetic(app_and_wi
 
 
 # --------------------------------------------------------------------------
-# 8. show_map_preview constructs the dialog and bubbles a captured point
-# --------------------------------------------------------------------------
-def test_show_map_preview_bubbles_captured_point_through(app_and_window):
-
-    import map_preview
-
+def test_file_menu_opens_existing_dock_and_preserves_user_points(app_and_window):
     sh = app_and_window.signals
     sh.last_input_geodetic = (116.4, 39.9)
     sh.last_output_geodetic = None
-
-    constructed = {}
-
-    def fake_exec(self):
-        constructed["dlg"] = self
-        return 0
-
-    original = map_preview.MapPreviewDialog.exec
-    map_preview.MapPreviewDialog.exec = fake_exec
-    try:
-        app_and_window.signals.show_map_preview()
-    finally:
-        map_preview.MapPreviewDialog.exec = original
-
-    dlg = constructed.get("dlg")
-    assert isinstance(dlg, map_preview.MapPreviewDialog)
-    pts = list(dlg.canvas._points)
-    assert len(pts) == 1
-    assert pts[0][:2] == (116.4, 39.9)
-    assert pts[0][3] == "#0969DA"
-
-
-# --------------------------------------------------------------------------
-# 9. hover tooltip wiring on the dialog (Phase 4 升级)
-# --------------------------------------------------------------------------
-def test_dialog_hover_moved_updates_cursor_label(app_and_window):
-    """dialog canvas.hover_moved -> cursor_label 显示当前 (lon, lat)。"""
-    import map_preview
-
-    sh = app_and_window.signals
-    sh.last_input_geodetic = (116.4, 39.9)
-    sh.last_output_geodetic = None
-    constructed = {}
-
-    def fake_exec(self):
-        constructed["dlg"] = self
-        return 0
-
-    original = map_preview.MapPreviewDialog.exec
-    map_preview.MapPreviewDialog.exec = fake_exec
-    try:
-        app_and_window.signals.show_map_preview()
-    finally:
-        map_preview.MapPreviewDialog.exec = original
-
-    dlg = constructed["dlg"]
-    dlg.canvas.hover_moved.emit(116.4, 39.9)
-    assert "116.4" in dlg.cursor_label.text() and "39.9" in dlg.cursor_label.text()
-    dlg.canvas.hover_left.emit()
-    assert "离开" in dlg.cursor_label.text()
-
-
-def test_dialog_canvas_has_mouse_tracking(app_and_window):
-    """MapPreviewDialog 的画布也开启了全局鼠标追踪。"""
-    import map_preview
-
-    sh = app_and_window.signals
-    sh.last_input_geodetic = None
-    sh.last_output_geodetic = None
-    constructed = {}
-
-    def fake_exec(self):
-        constructed["dlg"] = self
-        return 0
-
-    original = map_preview.MapPreviewDialog.exec
-    map_preview.MapPreviewDialog.exec = fake_exec
-    try:
-        app_and_window.signals.show_map_preview()
-    finally:
-        map_preview.MapPreviewDialog.exec = original
-
-    assert constructed["dlg"].canvas.hasMouseTracking()
+    action = next(a for a in app_and_window.ui.menu.actions() if a.text() == "地图预览…")
+    action.trigger()
+    dock = sh.map_dock
+    assert not dock.isHidden() and dock.editor_toggle.isChecked()
+    dock.lon_edit.setText("117")
+    dock.lat_edit.setText("40")
+    dock.plot_button.click()
+    dock.canvas.point_clicked.emit(118, 41)
+    sh.last_input_geodetic = (110, 30)
+    sh._refresh_map_dock()
+    sh._toggle_map_dock(False)
+    action.trigger()
+    assert [point[:2] for point in dock.canvas._points] == [(110, 30), (117, 40), (118, 41)]
+    assert "118.0000" in dock.point_list.text()
+    dock.clear_button.click()
+    assert dock.canvas._points == []
+    dock.load_button.click()
+    assert [point[:2] for point in dock.canvas._points] == [(110, 30)]

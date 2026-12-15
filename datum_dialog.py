@@ -36,7 +36,9 @@ from PySide6.QtWidgets import (
     QLabel,
     QMessageBox,
     QPushButton,
+    QScrollArea,
     QVBoxLayout,
+    QWidget,
 )
 
 from settings import config_path
@@ -64,8 +66,14 @@ class ManualOperationDialog(QDialog):
         self.window = window
         text = lambda zh, en: zh if window.signals._current_lang == 'zh' else en
         self.setWindowTitle(text('手动 Helmert', 'Manual Helmert'))
-        layout = QVBoxLayout(self)
-        layout.setContentsMargins(20, 18, 20, 18)
+        outer = QVBoxLayout(self)
+        scroll = QScrollArea()
+        scroll.setWidgetResizable(True)
+        content = QWidget()
+        layout = QVBoxLayout(content)
+        layout.setContentsMargins(12, 10, 12, 10)
+        scroll.setWidget(content)
+        outer.addWidget(scroll, 1)
         hint = QLabel(text('仅支持未绑定的 WGS84 坐标系，精度未知。必须提供椭球高或空间直角 Z。\n正向由源到目标；逆向使用所填参数的逆变换。',
                            'Unbound WGS84 systems only; accuracy unknown. Ellipsoidal height or Cartesian Z is required.\nForward maps source to target; inverse reverses the entered operation.'))
         hint.setWordWrap(True)
@@ -140,7 +148,7 @@ class ManualOperationDialog(QDialog):
         self.mode.setCurrentIndex(int(window.manual_operation is not None))
         self.message = QLabel()
         self.message.setWordWrap(True)
-        layout.addWidget(self.message)
+        outer.addWidget(self.message)
         buttons = QHBoxLayout()
         save = QPushButton(text('保存参数', 'Save parameters'))
         save.clicked.connect(self.save_parameters)
@@ -152,7 +160,8 @@ class ManualOperationDialog(QDialog):
         cancel.clicked.connect(self.reject)
         buttons.addWidget(apply)
         buttons.addWidget(cancel)
-        layout.addLayout(buttons)
+        outer.addLayout(buttons)
+        self.resize(min(560, window.width()), min(760, window.height()))
 
     def save_parameters(self):
         spec = {key: spin.value() for key, spin in self.spins.items()}

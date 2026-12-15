@@ -5,9 +5,32 @@ import os
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
 from PySide6.QtCore import QPoint, Qt
-from PySide6.QtWidgets import QApplication, QBoxLayout
+from PySide6.QtWidgets import QApplication, QBoxLayout, QPushButton, QScrollArea
 
+from datum_dialog import ManualOperationDialog
 from main import MainWindow
+
+
+def test_compact_helmert_keeps_actions_visible_while_parameters_scroll():
+    app = QApplication.instance() or QApplication([])
+    window = MainWindow()
+    window.resize(640, 560)
+    dialog = ManualOperationDialog(window)
+    try:
+        dialog.show()
+        app.processEvents()
+
+        parameters = dialog.findChild(QScrollArea)
+        assert parameters.verticalScrollBar().maximum() > 0
+        apply = dialog.findChild(QPushButton, 'applyManual')
+        position = apply.mapTo(dialog, QPoint(0, 0))
+        assert dialog.rect().contains(position + QPoint(apply.width() - 1, apply.height() - 1))
+        parameters.ensureWidgetVisible(dialog.spins['s'])
+        assert parameters.verticalScrollBar().value() > 0
+        assert apply.mapTo(dialog, QPoint(0, 0)) == position
+    finally:
+        dialog.close()
+        window.close()
 
 
 def test_header_and_content_share_alignment_on_wide_display():

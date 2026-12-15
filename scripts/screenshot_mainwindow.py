@@ -11,6 +11,7 @@ Usage:
 Modes: main, settings, batch, batch-loaded, crs, helmert, help, map, about.
 """
 
+import os
 import sys
 from pathlib import Path
 
@@ -36,6 +37,13 @@ def main():
     out.parent.mkdir(parents=True, exist_ok=True)
 
     app = QApplication.instance() or QApplication(sys.argv)
+    if app.platformName() == 'offscreen' and sys.platform == 'win32':
+        from PySide6.QtGui import QFontDatabase
+        fonts = Path(os.environ['WINDIR']) / 'Fonts'
+        for filename in ('segoeui.ttf', 'seguisb.ttf', 'seguisym.ttf', 'msyh.ttc', 'msyhbd.ttc'):
+            font_path = fonts / filename
+            if font_path.is_file():
+                QFontDatabase.addApplicationFont(str(font_path))
     from PySide6.QtWidgets import QStyleFactory
     if "windows11" in QStyleFactory.keys():
         app.setStyle("windows11")
@@ -43,6 +51,11 @@ def main():
 
     win = main_mod.MainWindow()
     win._apply_theme(theme)
+    app.processEvents()
+    if theme == 2:
+        from PySide6.QtCore import Qt
+        if app.styleHints().colorScheme() != Qt.ColorScheme.Dark:
+            print('Dark appearance was requested but the platform did not report Dark.', file=sys.stderr)
     win.signals._current_lang = language
     i18n.apply_language(win.ui, language)
     win._apply_product_language()
@@ -82,6 +95,9 @@ def main():
     # locked/remote Windows session, particularly at narrow window sizes.
     def _capture():
         target = app.activeModalWidget() or extra_window or win
+        if target is not win:
+            target.resize(min(width, target.width()), min(height, target.height()))
+            app.processEvents()
         target.raise_()
         target.activateWindow()
         gap = target.grab()

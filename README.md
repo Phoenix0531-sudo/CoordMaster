@@ -1,64 +1,62 @@
-<p align="center"><img src="assets/readme/hero.svg" alt="CoordMaster" width="100%"></p>
-<p align="center"><strong>English</strong> · <a href="README.zh-CN.md">中文</a></p>
+<p align="center"><img src="logos/export/logo-192.png" width="88" height="88" alt="CoordMaster logo"></p>
+<h1 align="center">CoordMaster</h1>
+<p align="center"><strong>Offline coordinate conversion for Windows</strong></p>
+<p align="center">English · <a href="README.zh-CN.md">简体中文</a></p>
+<p align="center"><a href="#quick-start">Quick start</a> · <a href="#batch-csv">Batch CSV</a> · <a href="#command-line">CLI</a> · <a href="https://github.com/Phoenix0531-sudo/CoordMaster/releases">Releases</a> · <a href="LICENSE">MIT license</a></p>
 
-# CoordMaster
+Convert individual points or CSV files between geographic, projected and Earth-centered Earth-fixed (ECEF) coordinates. CoordMaster uses [PROJ through pyproj](https://pyproj4.github.io/pyproj/stable/) and runs offline without an account.
 
-**Offline coordinate conversion for Windows**, designed for everyday GIS, surveying, and geological engineering workflows. The Windows 11 Fluent-style desktop UI uses [pyproj / PROJ](https://pyproj4.github.io/pyproj/stable/) for transformations, with no account or network service required.
+![CoordMaster converting WGS 84 latitude 0°, longitude 117° to UTM zone 50N, yielding easting 500000 m and northing 0 m](docs/screenshots/preview.png)
 
-## Features
+*Current source build, rendered with Qt. This example carries the supplied 42 m ellipsoidal height through the horizontal conversion.*
 
-- **Single-point conversion:** search CRS by EPSG code or name; transform geographic, projected and ECEF coordinates and inspect operation metadata.
-- **Coordinate input:** decimal degrees or DMS; swap CRS; copy results. Missing heights are not silently replaced with zero.
-- **Batch CSV:** preview source rows, detect headers and map arbitrary column order; run with progress, cancellation and atomic output. GUI exports preserve original fields by default and append `result_lon/lat/h`, `result_E/N/h`, or `result_X/Y/Z`, plus `conversion_status` (`ok`, `error`, `blank`) and `conversion_error`. Existing names are never overwritten (suffixes `_2`, `_3`, … avoid case-insensitive collisions). Headerless input stays headerless. Invalid coordinates retain their original record with empty result fields; inconsistent nonempty record widths reject the file without replacing existing output. `h` is optional height/ellipsoidal height, not a vertical datum conversion; ECEF `Z` is Cartesian. Select **Coordinates only (legacy compatibility)** for the original three-field export that skips bad rows; CLI and direct worker defaults remain unchanged.
-- **Offline map:** optional QPainter graticule showing approximate geographic point positions, without street tiles or network access.
-- **Preferences:** Chinese/English, light/dark/system theme, projection parameters and Helmert 7-parameter settings.
-- **CLI:** headless command-line conversion that reuses the same underlying calculation engine.
+## Quick start
 
-## Windows portable download
-
-Fully extract the supplied **Windows x64 portable ZIP** (the archive name varies by release or review build) and run `CoordMaster/CoordMaster.exe`. No Python installation is required. Keep the `_internal` folder next to the executable.
-
-Developers can rebuild it using `powershell -NoProfile -File scripts/build_windows.ps1`. Existing ZIPs are preserved: use `-ArchiveName` to select a new filename; a matching `.sha256` file is generated automatically. There is no installer or code signature in the current release candidate, so Windows may show a reputation warning.
-
-The v0.5.0 candidate uses a separate versioned ZIP; until native Windows and third-party redistribution checks are complete, it is **for internal review only**. Compare `Get-FileHash -Algorithm SHA256 <ZIP file>` with the accompanying `<ZIP file>.sha256` before extracting.
-
-## Run from source
-
-Python 3.12+ and [uv](https://docs.astral.sh/uv/) are required:
+**From source** with Python 3.12+ and [uv](https://docs.astral.sh/uv/):
 
 ```powershell
 uv sync --frozen
-uv run python main.py
+uv run --frozen python main.py
 ```
 
-For development:
+Pick a source and target CRS by EPSG code, name or complete definition. Enter decimal degrees or degrees, minutes and seconds, then press **Convert**. Expand **Operation details** to inspect the operation reported by PROJ. Use **Copy results** to export the current values or **Map preview** to inspect the points on the offline graticule and add manual points. Press **F1** for the help center. Settings supports English and Chinese plus light, dark and system appearance.
+
+**Windows portable builds.** The [v0.4.1 release](https://github.com/Phoenix0531-sudo/CoordMaster/releases/tag/v0.4.1) has no attached Windows binary. To try the interface shown above, run the source build. If you have a supplied Windows x64 ZIP, extract the entire archive and run `CoordMaster/CoordMaster.exe` alongside its `_internal` folder. No Python installation is required. The frozen v0.5.0 RC5 package remains an internal review candidate.
+
+## Batch CSV
+
+Preview the input, confirm the header and map the coordinate columns in any order. The default GUI export retains the original fields and appends result columns, `conversion_status` and `conversion_error`. Invalid coordinate rows retain their original data and have empty results. Headerless input stays headerless, and conflicting result column names get a numeric suffix. For the legacy coordinate-only export, choose **Coordinates only (legacy compatibility)**.
+
+![Batch CSV preview mapping latitude, longitude and ellipsoidal height from a sample file](docs/screenshots/batch-en.png)
+
+Conversion runs in the background and can be cancelled. Existing output is replaced only after successful completion. Inconsistent nonempty record widths are rejected in the default append mode.
+
+## Command line
+
+For geographic inputs, `--x` is latitude and `--y` is longitude. Reproduce the point in the screenshot with this command:
+
+```powershell
+uv run --frozen python cli.py geodetic plane --source-crs EPSG:4326 --target-crs EPSG:32650 --x 0 --y 117 --z 42
+```
+
+```text
+500000.000000 0.000000 42.000000
+```
+
+The three output fields are easting, northing and ellipsoidal height in metres. For ECEF output, use `geodetic ecef`. Run `uv run --frozen python cli.py --help` for all options.
+
+## Accuracy and datum parameters
+
+Check the CRS, axis order, units, operation area and parameter provenance for the work at hand. PROJ reports operation accuracy where available. Manual Helmert parameters require explicit activation, and zero parameters describe an identity assumption. Carried-through ellipsoidal heights retain their original meaning. Use an independently validated workflow for regulated survey deliverables.
+
+## Development and licensing
 
 ```powershell
 uv sync --frozen --extra dev
-uv run pytest -q
-uv run ruff check .
+uv run --frozen pytest -q
+uv run --frozen ruff check .
 ```
 
-CLI examples (**for geographic input, `--x` means latitude and `--y` means longitude**):
+See [Contributing](CONTRIBUTING.md) and the [documentation index](docs/index.md). The [Windows build script](scripts/build_windows.ps1) writes a portable ZIP and SHA-256 sidecar. Use `-ArchiveName` for a fresh filename. Windows preferences default to `%APPDATA%\CoordMaster` and can be isolated with `COORDMASTER_CONFIG_DIR`.
 
-```powershell
-uv run python cli.py geodetic ecef --x 39.912055 --y 116.404167 --z 50
-uv run python cli.py geodetic plane --source-crs EPSG:4326 --target-crs EPSG:32650 --x 39.912055 --y 116.404167
-```
-
-Use `uv run python cli.py --help` for all options.
-
-## Accuracy and datum considerations
-
-Verify the applicability of the chosen CRS, axes, units, transformation operation, region and datum parameters. PROJ-reported operation accuracy is **not** a certification of survey-grade output. Legacy zero Helmert parameters describe only an identity assumption, not proven equivalence between different datums. A carried-through ellipsoidal height does not imply a vertical datum transformation.
-
-CoordMaster is a professional productivity aid, not a replacement for regulated survey validation.
-
-## Development and licenses
-
-- `core.py`: transformation engine; `main.py` and `ui.ui`: main UI; `ui.py` is generated by `pyside6-uic`; `batch_dialog.py` and `crs_dialog.py`: batch and CRS selection; `cli.py`: CLI.
-- Preferences: Windows `%APPDATA%\CoordMaster`, configurable with `COORDMASTER_CONFIG_DIR`.
-- Project source: MIT (`LICENSE`). Portable builds include Qt/PySide6 and pyproj/PROJ under their separate licenses. See `THIRD_PARTY_NOTICES.txt` for LGPL replacement instructions and outstanding redistribution review. The internal licensing-review archive includes the currently identified dependency license texts and runtime versions, but precise build provenance for some precompiled libraries and the Qt corresponding-source delivery route remain unresolved. This internal candidate is not a legal compliance certification or a public release approval.
-- The precise upstream archive/checksum mapping and remaining binary-provenance gaps are in [`licenses/SOURCE_ACCESS.md`](licenses/SOURCE_ACCESS.md). It is a retrieval plan, not an already fulfilled LGPL source offer.
-- CI checks Ruff/pytest on Python 3.12–3.14 and builds the Windows portable package. Local Python packaging and CLI usage remain supported; Docker and automated PyPI publishing are no longer maintained.
-- Automated 100/125/150% Qt-scale checks constrain windows to the current monitor work area and exercise conversion actions. They do not certify real Windows system-DPI behavior or replace independent visual review.
+The project is [MIT licensed](LICENSE). Bundled Qt/PySide6 and pyproj/PROJ have separate terms. See [third-party notices](THIRD_PARTY_NOTICES.txt) and [source archive and provenance records](licenses/SOURCE_ACCESS.md) for replacement instructions, corresponding-source requirements and remaining redistribution review.

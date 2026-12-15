@@ -215,9 +215,11 @@ def test_mouseMoveEvent_emits_correct_lon_lat(app_and_window):
     canvas.setGeometry(0, 0, 300, 200)
     r = canvas.plot_rect()
     px, py = r.center().x(), r.center().y()
+    position = QPointF(px, py)
     ev = QMouseEvent(
         QEvent.Type.MouseMove,
-        QPointF(px, py),
+        position,
+        canvas.mapToGlobal(position),
         Qt.MouseButton.NoButton,
         Qt.MouseButton.NoButton,
         Qt.KeyboardModifier.NoModifier,
@@ -241,9 +243,11 @@ def test_mouseMoveEvent_outside_plot_emits_hover_left(app_and_window):
     canvas = app_and_window.signals.map_dock.canvas
     canvas.setGeometry(0, 0, 300, 200)
     # 左上角 (1,1) 在 _PAD=24 内的刻度区，不在 plot_rect 内。
+    position = QPointF(1.0, 1.0)
     ev = QMouseEvent(
         QEvent.Type.MouseMove,
-        QPointF(1.0, 1.0),
+        position,
+        canvas.mapToGlobal(position),
         Qt.MouseButton.NoButton,
         Qt.MouseButton.NoButton,
         Qt.KeyboardModifier.NoModifier,

@@ -6,7 +6,11 @@ import json
 import os
 import shutil
 import sys
+import tempfile
 from pathlib import Path
+from threading import Lock
+
+_save_lock = Lock()
 
 
 def load_display_preferences():
@@ -18,10 +22,23 @@ def load_display_preferences():
 
 
 def save_display_preferences(values):
-    path = config_path("display.json")
-    temporary = path.with_suffix(".json.new")
-    temporary.write_text(json.dumps(values), encoding="utf-8")
-    temporary.replace(path)
+    save_config_json("display.json", values)
+
+
+def save_config_json(name, values, *, ensure_ascii=True, indent=None):
+    """Publish a complete JSON snapshot using a private temporary file."""
+    path = config_path(name)
+    temporary = None
+    try:
+        with tempfile.NamedTemporaryFile(mode="w", encoding="utf-8", dir=path.parent,
+                                         prefix=f".{path.name}.", suffix=".tmp", delete=False) as stream:
+            temporary = Path(stream.name)
+            json.dump(values, stream, ensure_ascii=ensure_ascii, indent=indent)
+        with _save_lock:
+            temporary.replace(path)
+    finally:
+        if temporary is not None:
+            temporary.unlink(missing_ok=True)
 
 
 def config_path(name):

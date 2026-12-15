@@ -41,7 +41,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
-from settings import config_path
+from settings import config_path, save_config_json
 from signals import _DEFAULT_DATUM_TRANSFORMS, _ELLIPSOID_GEOM
 
 # 七个 Helmert 参数的 (key, label, 单位提示) 顺序，与 PROJ +towgs84 字符串硬对齐。
@@ -169,7 +169,7 @@ class ManualOperationDialog(QDialog):
         try:
             from core import CoordinateConverterCore
             CoordinateConverterCore().convert_crs(6378137, 0, 0, 4978, 4978, manual=spec)
-            config_path('manual_operation.json').write_text(json.dumps(spec, indent=2), encoding='utf-8')
+            save_config_json('manual_operation.json', spec, indent=2)
         except (ValueError, OSError) as exc:
             self.message.setText(str(exc))
             return False
@@ -190,7 +190,7 @@ class ManualOperationDialog(QDialog):
                     crs = CRS.from_user_input(definition)
                     if crs.is_bound or crs.datum != datum:
                         raise ValueError('Manual Helmert requires unbound WGS84 source and target CRS. / 请先选择未绑定 WGS84 源和目标 CRS。')
-            config_path("manual_operation.json").write_text(json.dumps(spec, indent=2), encoding="utf-8")
+            save_config_json("manual_operation.json", spec, indent=2)
         except (ValueError, OSError) as exc:
             self.message.setText(str(exc))
             return
@@ -338,8 +338,7 @@ class DatumTransformDialog(QDialog):
         towgs84 = self._current_towgs84_string()
         self.signal_handler.datum_transforms[name] = towgs84
         try:
-            with open(config_path("datum_transforms.json"), "w", encoding="utf-8") as fh:
-                json.dump(self.signal_handler.datum_transforms, fh, ensure_ascii=False, indent=2)
+            save_config_json('datum_transforms.json', self.signal_handler.datum_transforms, ensure_ascii=False, indent=2)
         except OSError as exc:
             QMessageBox.warning(self, self.text("保存", "Save"), self.text(f"无法写入 datum_transforms.json:\n{exc}\n本次会话内仍生效。", f"Cannot save datum_transforms.json:\n{exc}\nChanges remain in this session."))
             return

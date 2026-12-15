@@ -33,7 +33,7 @@ from core import (
 from core import (
     ellipsoid_proj_string as _core_ellipsoid_proj_string,
 )
-from settings import config_path
+from settings import config_path, save_config_json
 
 # stackedWidget_1 / stackedWidget_2 页面索引 -> 坐标类型 kind 的单一真源。
 # 必须与 ui 中两个 stackedWidget 的页面顺序严格对齐：
@@ -493,7 +493,6 @@ class ProjectionDialog(QDialog):
     def save_settings(self):
         """保存当前设置"""
         try:
-            file_path = config_path("projection_settings.json")
             settings_to_save = {}
 
             for projection_type in self.projection_pages:
@@ -510,8 +509,7 @@ class ProjectionDialog(QDialog):
                     "crs_string": crs_string_input.text() if crs_string_input else "",
                 }
 
-            with open(file_path, "w", encoding="utf-8") as file:
-                json.dump(settings_to_save, file, ensure_ascii=False, indent=4)
+            save_config_json("projection_settings.json", settings_to_save, ensure_ascii=False, indent=4)
 
             print("设置保存成功!")
         except Exception as e:

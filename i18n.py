@@ -20,7 +20,7 @@ from __future__ import annotations
 import json
 import os
 
-from settings import config_path
+from settings import config_path, save_config_json
 
 # --------------------------------------------------------------------------
 # String tables.
@@ -378,7 +378,6 @@ def load_pref() -> str:
 def save_pref(lang: str) -> None:
     """Persist language preference so the next launch resumes in place."""
     try:
-        with open(config_path(_PREF_FILE), "w", encoding="utf-8") as f:
-            json.dump({"language": lang}, f, ensure_ascii=False, indent=2)
+        save_config_json(_PREF_FILE, {"language": lang}, ensure_ascii=False, indent=2)
     except OSError:
         pass

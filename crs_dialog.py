@@ -20,7 +20,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
-from settings import config_path
+from settings import config_path, save_config_json
 
 
 class CrsDialog(QDialog):
@@ -184,7 +184,7 @@ class CrsDialog(QDialog):
         self.selected_crs = item.data(0, Qt.UserRole)
         recent = list(dict.fromkeys([self.selected_crs, *self.recent()]))[:10]
         try:
-            config_path("recent_crs.json").write_text(json.dumps(recent, ensure_ascii=False), encoding="utf-8")
+            save_config_json("recent_crs.json", recent, ensure_ascii=False)
         except OSError as exc:
             self.message.setText(str(exc))
             return

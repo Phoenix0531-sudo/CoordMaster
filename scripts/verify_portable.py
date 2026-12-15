@@ -11,6 +11,7 @@ from __future__ import annotations
 import argparse
 import csv
 import hashlib
+import json
 import math
 import os
 import subprocess
@@ -21,7 +22,7 @@ import zipfile
 from pathlib import Path
 
 SCENARIOS = ('ecef', 'crs', 'csv_append', 'csv_same_path', 'csv_overwrite', 'csv_legacy', 'settings',
-             'help_navigation', 'map_dock', 'manual_single', 'manual_csv', 'layout')
+             'help_navigation', 'map_dock', 'manual_draft', 'manual_single', 'manual_csv', 'layout', 'manual_restart')
 RESULTS = dict.fromkeys(SCENARIOS, 'NOT_RUN')
 CURRENT = None
 
@@ -43,7 +44,7 @@ def passed(name):
 def report():
     for name, status in RESULTS.items():
         print(f'SCENARIO {name} {status}', flush=True)
-    for name in ('csv_inflight_cancel', 'helmert_draft_activation_restart', 'help_shortcuts_about', 'map_resize_offline'):
+    for name in ('csv_inflight_cancel', 'help_shortcuts_about', 'map_resize_offline'):
         print(f'SCENARIO {name} NOT_RUN: no complete assertion', flush=True)
     print('RC5_OVERALL=INCOMPLETE', flush=True)
 
@@ -168,6 +169,29 @@ def verify_map_dock(window):
         raise Blocked('converted-point legend not uniquely observable inside the main window')
     click(control(window, 'mapNavigation', 'Button'))
     assert not visible_legends(), 'Map legend remains visible after closing the dock'
+
+
+def check_saved_editor(manual, preferences):
+    expected = {'dx': 1, 'dy': 2, 'dz': 3, 'rx': 0, 'ry': 0, 'rz': 0, 's': 0,
+                'direction': 'forward', 'convention': 'position_vector'}
+    draft = json.loads((preferences / 'manual_operation.json').read_text(encoding='utf-8'))
+    assert all(draft.get(key) == value for key, value in expected.items()), draft
+    for key in ('dx', 'dy', 'dz', 'rx', 'ry', 'rz', 's'):
+        field = control(manual, 'manual_' + key)
+        try:
+            value = field.iface_range_value.CurrentValue
+        except (AttributeError, NotImplementedError) as exc:
+            raise Blocked(f'{key} does not expose a readable UIA range value') from exc
+        assert math.isclose(value, expected[key], rel_tol=0, abs_tol=1e-9), (key, value)
+    values = [c.selected_text() for c in manual.descendants(control_type='ComboBox') if c.is_visible()]
+    assert 'Forward: source → target' in values and 'Position vector' in values, values
+    assert control(manual, 'enableManualHelmert', 'CheckBox').get_toggle_state() == 0
+
+
+def open_manual_editor(settings, pid):
+    click(next(c for c in settings.descendants(control_type='Button')
+               if c.window_text() == 'Datum transformation parameters…'))
+    return modal(pid, 'Manual Helmert')
 
 
 def verify(window, proc, scratch):
@@ -405,13 +429,10 @@ def verify(window, proc, scratch):
     begin('help_navigation')
     verify_help_navigation(window, proc.pid)
     passed('help_navigation')
-    begin('manual_single')
-    # Exercise the advanced operation through the normal Settings entry.
-    click(control(window, "settingsNavigation", "Button"))
-    settings = modal(proc.pid, "Settings")
-    click(next(c for c in settings.descendants(control_type="Button")
-               if c.window_text() == "Datum transformation parameters…"))
-    manual = modal(proc.pid, "Manual Helmert")
+    begin('manual_draft')
+    click(control(window, 'settingsNavigation', 'Button'))
+    settings = modal(proc.pid, 'Settings')
+    manual = open_manual_editor(settings, proc.pid)
     control(manual, "enableManualHelmert", "CheckBox").toggle()
     for key, value in (("dx", "1"), ("dy", "2"), ("dz", "3")):
         field = control(manual, "manual_" + key)
@@ -420,6 +441,14 @@ def verify(window, proc, scratch):
             edits[0].set_edit_text(value)
         else:
             field.iface_value.SetValue(value)
+    click(next(c for c in manual.descendants(control_type='Button') if c.window_text() == 'Save parameters'))
+    click(next(c for c in manual.descendants(control_type='Button') if c.window_text() == 'Cancel'))
+    manual.wait_not('visible', timeout=5)
+    manual = open_manual_editor(settings, proc.pid)
+    check_saved_editor(manual, Path(scratch) / 'preferences')
+    passed('manual_draft')
+    begin('manual_single')
+    control(manual, 'enableManualHelmert', 'CheckBox').toggle()
     clean_capture(manual).save(evidence / "manual-helmert-enabled.png")
     click(control(manual, "applyManual", "Button"))
     click(next(c for c in settings.descendants(control_type="Button") if c.window_text() == "Close"))
@@ -589,6 +618,22 @@ def main():
         verify(window, proc, scratch)
         if proc.poll() is not None:
             raise RuntimeError(f'EXE exited unexpectedly with code {proc.returncode}')
+        begin('manual_restart')
+        window.close()
+        if proc.wait(timeout=8) != 0:
+            raise RuntimeError(f'EXE failed to close normally: {proc.returncode}')
+        window = None
+        proc = subprocess.Popen([str(exe)], cwd=scratch, env=env)
+        window = Desktop(backend='uia').window(title='CoordMaster', process=proc.pid)
+        window.wait('visible', timeout=30)
+        assert control(window, 'manualOperationStatus').window_text() == 'Standard CRS'
+        click(control(window, 'settingsNavigation', 'Button'))
+        settings = modal(proc.pid, 'Settings')
+        editor = open_manual_editor(settings, proc.pid)
+        check_saved_editor(editor, isolated / 'preferences')
+        click(next(c for c in editor.descendants(control_type='Button') if c.window_text() == 'Cancel'))
+        click(next(c for c in settings.descendants(control_type='Button') if c.window_text() == 'Close'))
+        passed('manual_restart')
     except (Blocked, ImportError) as exc:
         if CURRENT and RESULTS[CURRENT] == 'NOT_RUN':
             RESULTS[CURRENT] = 'BLOCKED'

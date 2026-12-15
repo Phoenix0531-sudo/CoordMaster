@@ -44,8 +44,13 @@ def passed(name):
 def report():
     for name, status in RESULTS.items():
         print(f'SCENARIO {name} {status}', flush=True)
-    for name in ('csv_inflight_cancel', 'help_ctrl_f', 'map_splitter_offline'):
-        print(f'SCENARIO {name} NOT_RUN: no complete assertion', flush=True)
+    remaining = {
+        'csv_inflight_cancel': 'separate check: uat_windows_packaged.ps1 -Scenario batch_cancel',
+        'help_ctrl_f': 'requires a packaged-window shortcut and focus readback',
+        'map_splitter_offline': 'requires a packaged splitter resize and offline startup check',
+    }
+    for name, reason in remaining.items():
+        print(f'SCENARIO {name} NOT_RUN: {reason}', flush=True)
     print('RC5_OVERALL=INCOMPLETE', flush=True)
 
 

@@ -128,7 +128,7 @@ $env:COORDMASTER_CONFIG_DIR = $tempDir
 $env:QT_SCALE_FACTOR = $Scale.ToString([System.Globalization.CultureInfo]::InvariantCulture)
 $process = $null
 try {
-    $process = Start-Process -FilePath $exe -PassThru
+    $process = Start-Process -FilePath $exe -WorkingDirectory $tempDir -PassThru
     $scenarioStatus = 'FAIL'
     $scenarioDetail = 'Scenario did not complete'
 
@@ -212,7 +212,7 @@ try {
 
     if ($Scenario -ne 'inspect') {
         $pattern = switch ($Scenario) {
-            'crs' { 'EPSG:4326' }
+            'crs' { 'EPSG:4978' }
             'batch' { '批量' }
             'batch_invalid' { '批量' }
             'batch_cancel' { '批量' }
@@ -445,9 +445,43 @@ try {
                 $_.Current.Name -like '*EPSG:32650*'
             })
             if ($changed.Count -ne 1) { throw "BLOCKED: applied source CRS label not uniquely observable" }
-            Write-Output "PACKAGED_CRS_APPLIED_LABEL_OBSERVED"
-            $scenarioStatus = 'BLOCKED'
-            $scenarioDetail = 'CRS selection still requires numerical conversion readback'
+            Write-Output 'PACKAGED_CRS_APPLIED_LABEL_OBSERVED'
+            $root = [System.Windows.Automation.AutomationElement]::FromHandle($mainWindow)
+            $controls = $root.FindAll([System.Windows.Automation.TreeScope]::Descendants,
+                [System.Windows.Automation.Condition]::TrueCondition)
+            $fields = @{}
+            foreach ($name in @('lineEdit_6', 'lineEdit_7', 'lineEdit_8', 'lineEdit_18', 'lineEdit_19', 'projectedHeight')) {
+                $element = @($controls | Where-Object {
+                    $_.Current.AutomationId -eq $name -or $_.Current.AutomationId.EndsWith(".$name")
+                })
+                if ($element.Count -ne 1) { throw "BLOCKED: CRS field $name is not uniquely accessible" }
+                $valuePattern = $null
+                if (-not $element[0].TryGetCurrentPattern([System.Windows.Automation.ValuePattern]::Pattern, [ref]$valuePattern)) {
+                    throw "BLOCKED: CRS field $name does not expose ValuePattern"
+                }
+                $fields[$name] = $valuePattern
+            }
+            $fields['lineEdit_6'].SetValue('0')
+            $fields['lineEdit_7'].SetValue('117')
+            $fields['lineEdit_8'].SetValue('42')
+            $convert = @(Get-Buttons $mainWindow | Where-Object { $_.Current.Name -eq '转换' })
+            if ($convert.Count -ne 1) { throw 'BLOCKED: main Convert button is not uniquely accessible' }
+            Click-OwnWindowButton $mainWindow $convert[0]
+            $outputNames = @('lineEdit_18', 'lineEdit_19', 'projectedHeight')
+            for ($attempt = 0; $attempt -lt 40; $attempt++) {
+                $values = @($outputNames | ForEach-Object { $fields[$_].Current.Value })
+                if (@($values | Where-Object { -not $_ }).Count -eq 0) { break }
+                Start-Sleep -Milliseconds 150
+            }
+            if (@($values | Where-Object { -not $_ }).Count) { throw 'BLOCKED: projected numeric results not observable' }
+            $expected = @(500000.0, 0.0, 42.0)
+            for ($index = 0; $index -lt $expected.Count; $index++) {
+                $actual = [double]::Parse($values[$index], [System.Globalization.CultureInfo]::InvariantCulture)
+                if ([double]::IsNaN($actual) -or [math]::Abs($actual - $expected[$index]) -gt 0.05) {
+                    throw "Projected value $($outputNames[$index]) differs: $actual"
+                }
+            }
+            Write-Output "PACKAGED_CRS_UTM50_VALUES=$($values -join ',')"
         }
         if ($Scenario -eq 'batch') {
             $inputFile = Join-Path $tempDir 'input.csv'
@@ -546,17 +580,19 @@ try {
             $progress = @($allControls | Where-Object {
                 $_.Current.ControlType -eq [System.Windows.Automation.ControlType]::ProgressBar
             }) | Select-Object -First 1
-            if (-not $progress) { throw 'Packaged batch progress bar missing' }
+            if (-not $progress) { throw 'BLOCKED: packaged batch progress bar is not accessible' }
             $range = $progress.GetCurrentPattern([System.Windows.Automation.RangeValuePattern]::Pattern)
             $progressSeen = $false
             for ($attempt = 0; $attempt -lt 150; $attempt++) {
                 Start-Sleep -Milliseconds 100
                 if ($range.Current.Value -gt 512) { $progressSeen = $true; break }
             }
-            if (-not $progressSeen) { throw 'Batch did not reach conversion progress before cancel test' }
+            if (-not $progressSeen) { throw 'BLOCKED: no in-flight conversion progress observed' }
             $cancel = @(Get-Buttons $dialogWindow | Where-Object { $_.Current.Name -like '*取消任务*' }) |
                 Select-Object -First 1
-            if (-not $cancel -or -not $cancel.Current.IsEnabled) { throw 'Packaged batch Cancel task is unavailable' }
+            if (-not $cancel -or -not $cancel.Current.IsEnabled -or $convert.Current.IsEnabled) {
+                throw 'BLOCKED: cancellation could not be requested while conversion was active'
+            }
             Write-Output "PACKAGED_BATCH_PROGRESS_BEFORE_CANCEL=$($range.Current.Value)"
             Click-OwnWindowButton $dialogWindow $cancel
             for ($attempt = 0; $attempt -lt 100; $attempt++) {
@@ -573,9 +609,9 @@ try {
             $status = @($dialogRoot.FindAll([System.Windows.Automation.TreeScope]::Descendants,
                 [System.Windows.Automation.Condition]::TrueCondition) | Where-Object {
                     $_.Current.ControlType -eq [System.Windows.Automation.ControlType]::Text -and
-                    $_.Current.Name -match '取消|cancel'
+                    -not $_.Current.IsOffscreen -and $_.Current.Name -match '已取消，原输出文件未修改'
                 })
-            if ($status.Count -eq 0) { throw 'Cancelled packaged batch has no cancellation status in its dialog' }
+            if ($status.Count -eq 0) { throw 'BLOCKED: terminal cancellation status is not observable' }
             Write-Output 'PACKAGED_BATCH_INFLIGHT_CANCEL_ATOMIC_PASS'
         }
         if ($Scenario -eq 'settings') {

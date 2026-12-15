@@ -117,7 +117,7 @@ if ($Scenario -eq 'datum_reopen') {
     if (-not $draft -or -not (Test-Path -LiteralPath $draft -PathType Leaf)) {
         Write-Output 'SCENARIO datum_reopen BLOCKED: provide ConfigDirectory containing the previously saved draft'
         Write-Output 'RC5_OVERALL=INCOMPLETE'
-        return
+        exit 2
     }
     [System.IO.File]::Copy($draft, (Join-Path $tempDir 'manual_operation.json'), $false)
 }
@@ -353,6 +353,13 @@ try {
                 $closeDraft = @($subButtons | Where-Object { $_.Current.Name -eq '取消' }) | Select-Object -First 1
                 if (-not $closeDraft) { throw 'Cannot close Helmert editor after saving draft' }
                 Click-OwnWindowButton $subWindow $closeDraft
+                for ($attempt = 0; $attempt -lt 40; $attempt++) {
+                    if ($subWindow -notin [CoordTestNative]::VisibleWindows([uint32]$process.Id)) { break }
+                    Start-Sleep -Milliseconds 150
+                }
+                if ($subWindow -in [CoordTestNative]::VisibleWindows([uint32]$process.Id)) {
+                    throw 'BLOCKED: saved draft editor did not close before reopening'
+                }
                 $entryAgain = @((Get-Buttons $dialogWindow) | Where-Object {
                     $_.Current.Name -like '*基准转换参数*'
                 }) | Select-Object -First 1

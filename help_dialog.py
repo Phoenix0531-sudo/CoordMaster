@@ -352,12 +352,12 @@ class HelpDialog(QDialog):
     def apply_theme(self):
         dark = QApplication.styleHints().colorScheme() == Qt.ColorScheme.Dark
         surface = "#1f2227" if dark else "#ffffff"
-        sidebar = "#262a30" if dark else "#f7f8fa"
+        sidebar = "#111827" if dark else "#f4f4f5"
         subtle = "#2b3038" if dark else "#f4f6f8"
-        text = "#e9edf2" if dark else "#20252c"
+        text = "#f9fafb" if dark else "#111827"
         muted = "#a6afb9" if dark else "#636c78"
         border = "#3a414a" if dark else "#e2e5e9"
-        accent = "#80b4ee" if dark else "#2463aa"
+        accent = "#93b4ff" if dark else "#2563eb"
         selected = "#323b46" if dark else "#e8eef5"
         hover = "#30363f" if dark else "#ebedf1"
         self.setStyleSheet(f"""
@@ -383,7 +383,7 @@ class HelpDialog(QDialog):
             }}
             QLineEdit#helpSearch {{
                 background: {surface}; border: 1px solid {border};
-                border-radius: 5px; min-height: 33px;
+                border-radius: 14px; min-height: 33px;
                 color: {text}; padding: 2px 9px; font-size: 13px;
             }}
             QLineEdit#helpSearch:focus {{
@@ -409,7 +409,7 @@ class HelpDialog(QDialog):
                 background: {surface}; border: none;
             }}
             QLabel#helpPageTitle {{
-                color: {text}; font-size: 21px; font-weight: 600;
+                color: {text}; font-size: 27px; font-weight: 700;
             }}
             QLabel#helpPageIntro, QLabel#helpSearchHint {{
                 color: {muted}; font-size: 13px;

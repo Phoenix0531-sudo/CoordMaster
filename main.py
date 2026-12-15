@@ -18,7 +18,7 @@ class MainWindow(QMainWindow):
         # Pair a native, legible CJK interface face with a soft, modern Windows
         # display face for the product brand; no extra font installation needed.
         app_font = QFont("Microsoft YaHei UI", 11)
-        app_font.setFamilies(["Microsoft YaHei UI", "Segoe UI", "Microsoft YaHei"])
+        app_font.setFamilies(["Inter", "Segoe UI", "Microsoft YaHei UI"])
         QApplication.instance().setFont(app_font)
         self.ui = Ui_COORD()
         self.ui.setupUi(self)
@@ -39,6 +39,7 @@ class MainWindow(QMainWindow):
             self.ui.actionRow.removeWidget(control)
             footer_layout.addWidget(control)
         self.workspace_scroll = QScrollArea(self)
+        self.workspace_scroll.setObjectName("workspaceScroll")
         self.workspace_scroll.setFrameShape(QFrame.NoFrame)
         self.workspace_scroll.setWidgetResizable(True)
         # A normal expanding layout keeps the Designer workspace centered while
@@ -47,9 +48,11 @@ class MainWindow(QMainWindow):
         content.setMaximumWidth(1260)
         content.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Preferred)
         self.ui.workspaceLayout.setContentsMargins(24, 22, 24, 22)
-        self.ui.workspaceLayout.setSpacing(18)
-        self.ui.crsSelection.setSpacing(14)
-        self.ui.coordinateColumns.setSpacing(18)
+        self.ui.workspaceLayout.setSpacing(16)
+        self.ui.crsSelection.setSpacing(16)
+        self.ui.coordinateColumns.setSpacing(16)
+        self.ui.coordinateColumns.setStretch(0, 5)
+        self.ui.coordinateColumns.setStretch(1, 4)
         for flow in (self.ui.verticalLayout_5, self.ui.verticalLayout_6,
                      self.ui.verticalLayout_7, self.ui.verticalLayout_8,
                      self.ui.verticalLayout_9, self.ui.verticalLayout_3):
@@ -65,6 +68,7 @@ class MainWindow(QMainWindow):
         centered.addStretch(1)
         self.workspace_scroll.setWidget(workspace_container)
         root = QWidget(self)
+        root.setObjectName("bentoShell")
         root_layout = QVBoxLayout(root)
         root_layout.setSpacing(0)
         root_layout.setContentsMargins(0, 0, 0, 0)
@@ -81,11 +85,11 @@ class MainWindow(QMainWindow):
         self.ui.navigationRow.removeWidget(self.ui.workspaceTitle)
         brand = QWidget(navigation)
         brand.setObjectName("brandBlock")
-        brand_layout = QHBoxLayout(brand)
+        brand_layout = QVBoxLayout(brand)
         brand_layout.setContentsMargins(0, 0, 0, 0)
-        brand_layout.setSpacing(10)
+        brand_layout.setSpacing(2)
         brand_font = QFont("Segoe UI Semibold", 18)
-        brand_font.setFamilies(["Segoe UI Semibold", "Segoe UI", "Microsoft YaHei UI"])
+        brand_font.setFamilies(["Inter", "Segoe UI Semibold", "Microsoft YaHei UI"])
         self.ui.workspaceTitle.setFont(brand_font)
         brand_layout.addWidget(self.ui.workspaceTitle)
         from PySide6.QtWidgets import QLabel
@@ -257,24 +261,26 @@ class MainWindow(QMainWindow):
         from PySide6.QtCore import Qt
 
         dark = QApplication.styleHints().colorScheme() == Qt.ColorScheme.Dark
-        bg = "#171b22" if dark else "#f4f6fa"
-        surface = "#242b35" if dark else "#ffffff"
-        input_bg = "#2b3440" if dark else "#fbfcff"
-        soft = "#303b49" if dark else "#f3f6fb"
-        text = "#eff3fa" if dark else "#1c293b"
-        muted = "#adbcd0" if dark else "#5e6d80"
-        border = "#48576b" if dark else "#dce4ef"
-        accent = "#75b2ff" if dark else "#1769d2"
+        bg = "#111827" if dark else "#f4f4f5"
+        surface = "#1f2937" if dark else "#ffffff"
+        input_bg = "#303b49" if dark else "#f4f4f5"
+        soft = "#303b49" if dark else "#f4f4f5"
+        text = "#f9fafb" if dark else "#111827"
+        muted = "#c1cad7" if dark else "#475569"
+        border = "#48576b" if dark else "#e4e4e7"
+        accent = "#93b4ff" if dark else "#2563eb"
         hover = "#334155" if dark else "#ecf3fc"
         self.setStyleSheet(f"""
-            QMainWindow, QWidget#centralwidget, QWidget#workspaceContainer {{
+            QMainWindow, QWidget#bentoShell, QWidget#centralwidget, QWidget#workspaceContainer {{
                 background: {bg}; color: {text};
             }}
             QWidget#navigationShell {{
-                background: {surface}; border-bottom: 1px solid {border};
+                background: {surface}; border: none; border-radius: 24px; margin: 8px 12px 0;
             }}
             QWidget#navigationContent, QWidget#brandBlock {{ background: transparent; }}
-            QWidget#actionFooter {{ background: {surface}; border-top: 1px solid {border}; }}
+            QWidget#actionFooter {{
+                background: {surface}; border: none; border-radius: 24px; margin: 0 12px 8px;
+            }}
             QMenuBar, QMenu, QStatusBar {{
                 background: {surface}; color: {muted}; font-size: 13px;
             }}
@@ -284,9 +290,10 @@ class MainWindow(QMainWindow):
                 padding: 10px 14px; border-bottom: 1px solid {border}; }}
             QLabel {{ color: {text}; font-size: 15px; }}
             QLabel#workspaceTitle {{
-                font-size: 22px; font-weight: 600; color: {text};
+                font-size: 32px; font-weight: 800; color: {text};
             }}
             QLabel#headerSubtitle {{ color: {muted}; font-size: 13px; }}
+            QScrollArea#workspaceScroll {{ background: {bg}; border: none; }}
             QLabel#crsSectionTitle {{
                 font-size: 17px; font-weight: 600; padding-top: 3px;
             }}
@@ -295,9 +302,15 @@ class MainWindow(QMainWindow):
             }}
             QGroupBox#input_origin, QGroupBox#output_target,
             QGroupBox#settingsGeneral, QGroupBox#settingsProfessional {{
-                background: {surface}; border: 1px solid {border};
-                border-radius: 8px; margin-top: 0px; padding: 34px 16px 16px;
-                font-size: 16px; font-weight: 600; color: {text};
+                background: {surface}; border: none;
+                border-radius: 24px; margin-top: 0px; padding: 43px 18px 18px;
+                font-size: 20px; font-weight: 700; color: {text};
+            }}
+            QGroupBox#output_target {{ background: #2563eb; color: white; }}
+            QGroupBox#output_target QLabel {{ color: white; }}
+            QGroupBox#output_target QLineEdit {{
+                background: #194fc5; color: white; border: none;
+                border-radius: 12px; font-size: 18px; font-weight: 600;
             }}
             QGroupBox#input_origin::title, QGroupBox#output_target::title,
             QGroupBox#settingsGeneral::title, QGroupBox#settingsProfessional::title {{
@@ -323,13 +336,14 @@ class MainWindow(QMainWindow):
             }}
             QPushButton#sourceCrs, QPushButton#targetCrs {{
                 text-align: left; background: {surface}; color: {text};
-                border: 1px solid {border}; border-radius: 12px;
-                min-height: 55px; padding: 8px 15px;
-                font-size: 15px; font-weight: 500;
+                border: 2px solid transparent; border-radius: 22px;
+                min-height: 60px; padding: 9px 18px;
+                font-size: 17px; font-weight: 600;
             }}
-            QPushButton#sourceCrs:hover, QPushButton#targetCrs:hover {{
-                border-color: {accent}; background: {hover};
-            }}
+            QPushButton#targetCrs {{ background: #111827; color: white; }}
+            QPushButton#sourceCrs:focus, QPushButton#targetCrs:focus {{ border-color: {accent}; }}
+            QPushButton#sourceCrs:hover {{ border-color: {accent}; background: {hover}; }}
+            QPushButton#targetCrs:hover {{ border-color: {accent}; background: #1f2937; color: white; }}
             QPushButton#swapCrs {{
                 color: {accent}; background: {surface}; border: 1px solid {border};
                 border-radius: 11px; max-width: 46px; min-width: 46px;
@@ -354,7 +368,7 @@ class MainWindow(QMainWindow):
                 color: {accent}; background: {hover}; border-color: {accent};
             }}
             QPushButton#pushButton {{
-                color: white; background: #1769d2; border: 1px solid #1769d2;
+                color: white; background: #2563eb; border: 1px solid #2563eb;
                 border-radius: 11px; font-weight: 600; padding: 8px 23px;
                 min-height: 39px; font-size: 15px;
             }}
@@ -390,8 +404,8 @@ class MainWindow(QMainWindow):
             }}
             QDialog QGroupBox {{
                 background: {surface}; color: {text};
-                border: 1px solid {border}; border-radius: 8px;
-                margin-top: 0px; padding: 33px 14px 14px;
+                border: none; border-radius: 22px;
+                margin-top: 0px; padding: 35px 16px 16px;
                 font-size: 15px;
             }}
             QDialog QGroupBox::title {{

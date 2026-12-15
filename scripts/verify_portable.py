@@ -20,7 +20,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 ARCHIVE = ROOT / "dist" / "CoordMaster-Windows-x64.zip"
-SCENARIOS = ('ecef', 'crs', 'csv_append', 'csv_legacy', 'settings',
+SCENARIOS = ('ecef', 'crs', 'csv_append', 'csv_same_path', 'csv_overwrite', 'csv_legacy', 'settings',
              'manual_single', 'manual_csv', 'layout')
 RESULTS = dict.fromkeys(SCENARIOS, 'NOT_RUN')
 CURRENT = None
@@ -43,7 +43,7 @@ def passed(name):
 def report():
     for name, status in RESULTS.items():
         print(f'SCENARIO {name} {status}', flush=True)
-    for name in ('csv_safety', 'helmert_draft_activation_restart', 'help', 'map_dock'):
+    for name in ('csv_inflight_cancel', 'helmert_draft_activation_restart', 'help', 'map_dock'):
         print(f'SCENARIO {name} NOT_RUN: no complete assertion', flush=True)
     print('RC5_OVERALL=INCOMPLETE', flush=True)
 
@@ -76,17 +76,39 @@ def modal(pid, phrase, timeout=12):
     raise AssertionError(f"Dialog containing {phrase!r} not visible for process {pid}")
 
 
-def wait_batch_complete(batch, output_path, timeout=20):
-    """Require the visible inline summary, not a now-removed modal dialog."""
+def wait_for_inline(batch, predicate, description, timeout=20):
     end = time.monotonic() + timeout
     while time.monotonic() < end:
         for item in batch.descendants(control_type="Text"):
             text = item.window_text()
-            if item.is_visible() and str(output_path) in text and (("成功" in text and "失败" in text) or
-                                                                   ("Success" in text and "Failed" in text)):
+            if item.is_visible() and predicate(text):
                 return text
         time.sleep(0.2)
-    raise Blocked(f"batch inline completion summary not observable for {output_path}")
+    raise Blocked(f"inline status not observable: {description}")
+
+
+def wait_batch_complete(batch, output_path, failed):
+    summaries = (
+        f"成功 1 · 失败 {failed} · 空行 0 · 表头 1",
+        f"Success 1 · Failed {failed} · Blank 0 · Header 1",
+    )
+
+    def matches(text):
+        lines = text.splitlines()
+        return len(lines) == 2 and lines[1] == str(output_path) and lines[0].startswith(summaries)
+
+    return wait_for_inline(batch, matches, str(output_path))
+
+
+def answer_replacement(pid, accept):
+    question = modal(pid, '确认替换')
+    captions = ('是', '是(Y)', 'Yes') if accept else ('否', '否(N)', 'No')
+    buttons = [b for b in question.descendants(control_type='Button')
+               if b.is_visible() and b.window_text().replace('&', '') in captions]
+    if len(buttons) != 1:
+        raise Blocked(f'replacement answer not uniquely visible: {captions}')
+    click(buttons[0])
+    question.wait_not('visible', timeout=5)
 
 
 def clean_capture(window):
@@ -194,13 +216,11 @@ def verify(window, proc, scratch):
     print("BATCH_TABLE", [
         (table.window_text(), len(table.descendants())) for table in batch.descendants(control_type="Table")
     ], flush=True)
-    assert len(combos) >= 3, "Expected three mapped coordinate columns"
+    assert {'4: lat', '2: lon', '3: h'} <= {c.selected_text() for c in combos if c.is_visible()}
     run = next((c for c in batch.descendants(control_type="Button") if "开始转换" in c.window_text()), None)
     assert run is not None, "Batch conversion action missing"
     click(run)
-    summary = wait_batch_complete(batch, output_path)
-    assert (('成功 1' in summary and '失败 1' in summary) or
-            ('Success 1' in summary and 'Failed 1' in summary)), summary
+    wait_batch_complete(batch, output_path, failed=1)
     assert output_path.is_file(), "Converted CSV was not created"
     with output_path.open(newline='', encoding='utf-8') as stream:
         exported = list(csv.reader(stream))
@@ -222,9 +242,30 @@ def verify(window, proc, scratch):
     ), result
     print("EXE_CSV_APPEND_ATTRIBUTES_PASS", exported, flush=True)
     passed('csv_append')
+    begin('csv_same_path')
+    original = input_path.read_bytes()
+    edits[1].set_edit_text(str(input_path))
+    click(run)
+    wait_for_inline(batch, lambda text: text == '输入与输出不能是同一个文件。', 'same input and output')
+    assert input_path.read_bytes() == original
+    assert not list(input_path.parent.glob(f'.{input_path.name}.*.tmp'))
+    passed('csv_same_path')
+
+    begin('csv_overwrite')
+    replacement = Path(scratch) / 'replace.csv'
+    sentinel = b'keep until confirmed\r\n'
+    replacement.write_bytes(sentinel)
+    edits[1].set_edit_text(str(replacement))
+    click(run)
+    answer_replacement(proc.pid, accept=False)
+    assert replacement.read_bytes() == sentinel
+    click(run)
+    answer_replacement(proc.pid, accept=True)
+    wait_batch_complete(batch, replacement, failed=1)
+    assert replacement.read_bytes() == output_path.read_bytes()
+    assert not list(replacement.parent.glob(f'.{replacement.name}.*.tmp'))
+    passed('csv_overwrite')
     begin('csv_legacy')
-    # Replacement confirmation and in-flight cancellation are not yet exercised.
-    print('BLOCKED: CSV overwrite, same-path and in-flight cancellation scenarios are not verified', flush=True)
     mode = control(batch, 'batchOutputMode', 'ComboBox')
     mode.expand()
     legacy_item = next(item for item in Desktop(backend='uia').windows(process=proc.pid)
@@ -253,7 +294,7 @@ def verify(window, proc, scratch):
     time.sleep(0.4)
     edits[1].set_edit_text(str(legacy_output))
     click(run)
-    wait_batch_complete(batch, legacy_output)
+    wait_batch_complete(batch, legacy_output, failed=0)
     assert legacy_output.read_text().strip() == '500000.000000,0.000000,42.000000'
     print('EXE_LEGACY_THREE_COLUMNS_PASS', flush=True)
     passed('csv_legacy')
@@ -381,7 +422,7 @@ def verify(window, proc, scratch):
     edits[0].set_edit_text(str(input_path))
     edits[1].set_edit_text(str(manual_output))
     click(next(c for c in batch.descendants(control_type="Button") if 'Convert' in c.window_text()))
-    wait_batch_complete(batch, manual_output)
+    wait_batch_complete(batch, manual_output, failed=1)
     with manual_output.open(newline='', encoding='utf-8') as stream:
         manual_rows = list(csv.reader(stream))
     assert manual_rows[1][:4] == ['A', '117', '42', '0']

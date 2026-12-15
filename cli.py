@@ -42,6 +42,7 @@ import argparse
 import csv
 import sys
 from contextlib import nullcontext
+from functools import partial
 from pathlib import Path
 
 from pyproj.exceptions import CRSError
@@ -133,8 +134,8 @@ def _resolve_projection(args: argparse.Namespace, kind: str) -> str:
     return args.projection or _DEFAULT_PROJECTION
 
 
-def _convert_one(converter: CoordinateConverterCore, args: argparse.Namespace, x, y, z):
-    """单点转换：返回与 target_kind 维度一致的元组。"""
+def _prepare_conversion(converter: CoordinateConverterCore, args: argparse.Namespace):
+    """Resolve forms, coordinate order and CRS definitions once per invocation."""
     src_proj = args.source_projection or _resolve_projection(args, args.source_kind)
     tgt_proj = _resolve_projection(args, args.target_kind)
     src_params = _projection_params(src_proj, args)
@@ -150,12 +151,18 @@ def _convert_one(converter: CoordinateConverterCore, args: argparse.Namespace, x
             matches = {"geodetic": crs.is_geographic, "ecef": crs.is_geocentric, "plane": crs.is_projected}
             if not matches[kind]:
                 raise ValueError(f"CRS {crs.name} does not match coordinate kind {kind}")
-        first, second = (y, x) if args.source_kind == "geodetic" else (x, y)
-        result = converter.convert_crs(first, second, z, source_crs, target_crs)
-        if args.target_kind == "geodetic":
-            return result[1], result[0], *result[2:]
-        return result
-    return converter.convert_point(x, y, z, args.source_kind, args.target_kind, source_crs, target_crs)
+        transform = converter.prepare_crs(source_crs, target_crs, record_operation=False)
+
+        def convert(x, y, z):
+            first, second = (y, x) if args.source_kind == "geodetic" else (x, y)
+            result = transform(first, second, z)
+            if args.target_kind == "geodetic":
+                return result[1], result[0], *result[2:]
+            return result
+
+        return convert
+    return partial(converter.convert_point, src_kind=args.source_kind, tgt_kind=args.target_kind,
+                   source_crs=source_crs, target_crs=target_crs)
 
 
 def _run_single(converter, args) -> int:
@@ -172,7 +179,7 @@ def _run_single(converter, args) -> int:
         return 2
     # Explicit CRS mode distinguishes missing height from a supplied zero.
     z = args.z if args.source_crs or args.target_crs else (args.z if args.z is not None else 0.0)
-    result = _convert_one(converter, args, args.x, args.y, z)
+    result = _prepare_conversion(converter, args)(args.x, args.y, z)
     # 格式化输出：按 target kind 命名。
     print(" ".join(f"{v:.6f}" for v in result))
     return 0
@@ -190,12 +197,16 @@ def _run_csv(converter, args) -> int:
     else:
         out_cols = _CSV_COLUMNS[args.target_kind]
     with in_path.open("r", encoding="utf-8-sig", newline="") as f_in:
-        reader = csv.DictReader(f_in)
+        reader = csv.DictReader(f_in, strict=True)
         src_cols = _CSV_COLUMNS[args.source_kind]
-        missing_cols = [c for c in src_cols if c not in (reader.fieldnames or [])]
+        headers = reader.fieldnames or []
+        if len(headers) != len(set(headers)):
+            raise ValueError("CSV 表头包含重复列名")
+        missing_cols = [c for c in src_cols if c not in headers]
         if missing_cols:
             print(f"错误：CSV 表头缺列 {missing_cols}", file=sys.stderr)
             return 2
+        convert = _prepare_conversion(converter, args)
         output = atomic_csv_output(in_path, args.csv_out) if args.csv_out else nullcontext(sys.stdout)
         n_in = n_ok = 0
         with output as stream:
@@ -204,12 +215,14 @@ def _run_csv(converter, args) -> int:
             for row in reader:
                 n_in += 1
                 try:
+                    if None in row or any(value is None for value in row.values()):
+                        raise ValueError("CSV 行列数与表头不一致")
                     vals = [float(row[c]) for c in src_cols]
-                    result = _convert_one(converter, args, *vals)
+                    result = convert(*vals)
                 except (ValueError, KeyError, TypeError) as exc:
                     writer.writerow(["#ERR:" + str(exc).replace(",", ";")] + [""] * (len(out_cols) - 1))
                     continue
-                writer.writerow([f"{v:.6f}" for v in result])
+                writer.writerow([f"{v:.6f}" for v in result] + [""] * (len(out_cols) - len(result)))
                 n_ok += 1
     print(f"# processed {n_ok}/{n_in} rows", file=sys.stderr)
     return 0
@@ -227,7 +240,7 @@ def main(argv=None) -> int:
         if args.csv:
             return _run_csv(converter, args)
         return _run_single(converter, args)
-    except (ValueError, OSError, CRSError) as exc:
+    except (ValueError, OSError, CRSError, csv.Error) as exc:
         print(f"错误：{exc}", file=sys.stderr)
         return 2
 

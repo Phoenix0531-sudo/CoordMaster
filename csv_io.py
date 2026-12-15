@@ -29,6 +29,7 @@ def atomic_csv_output(source, destination):
         ) as stream:
             temporary = Path(stream.name)
             yield stream
+        ensure_distinct_paths(source, destination)
         os.replace(temporary, destination)
     finally:
         if temporary is not None and temporary.exists():

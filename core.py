@@ -13,6 +13,18 @@ def _transformer(source_crs, target_crs):
     return pyproj.Transformer.from_crs(source_crs, target_crs, always_xy=True)
 
 
+def _run_transform(transformer, coordinates, **options):
+    if not all(isfinite(value) for value in coordinates):
+        raise ValueError("坐标必须是有限数值")
+    try:
+        result = transformer.transform(*coordinates, errcheck=True, **options)
+    except pyproj.exceptions.ProjError as exc:
+        raise ValueError(f"坐标转换失败: {exc}") from exc
+    if not all(isfinite(value) for value in result):
+        raise ValueError("转换结果不是有限数值")
+    return result
+
+
 class CoordinateConverterCore:
     def __init__(self):
         self.R = 6378137  # 固定地球半径（用于 EPSG:3857）
@@ -65,40 +77,18 @@ class CoordinateConverterCore:
             raise ValueError(f"无法将十进制度数转换为 DMS 格式: {e}")
 
     def convert_dms_to_decimal(self, dms_str):
-        """
-        将 DMS（度:分:秒）格式的字符串 (如 "39:54:43.39N") 转换为十进制。
-        :param dms_str: DMS 字符串 (如 "39:54:43.39N" 或 "116:23:50.87E")。
-        :return: 十进制的度数 (float)。
-        """
-        try:
-            # 检查方向 (最后一位)
-            direction = dms_str[-1]
-            if direction not in ["N", "S", "E", "W"]:
-                raise ValueError("DMS 格式错误: 缺少方向 (如 'N', 'S', 'E', 'W')")
-
-            # 去掉方向字符并分割度:分:秒
-            dms_str = dms_str[:-1].strip()  # 移除最后的方向字符
-            parts = dms_str.split(":")
-            if len(parts) != 3:
-                raise ValueError("DMS 格式错误: 应为 '度:分:秒' 格式，例如 39:54:43.39N")
-
-            # 转换为浮点数
-            degrees = float(parts[0])
-            minutes = float(parts[1])
-            seconds = float(parts[2])
-
-            # 转换为十进制格式
-            decimal_degrees = degrees + minutes / 60 + seconds / 3600
-
-            # 根据方向调整符号
-            if direction in ["S", "W"]:  # 南纬或西经为负
-                decimal_degrees = -decimal_degrees
-            return decimal_degrees
-        except Exception as e:
-            raise ValueError(f"DMS 转换错误: {e}")
+        """Parse unsigned degree:minute:second with an explicit hemisphere."""
+        text = dms_str.strip().upper()
+        if text.endswith(("N", "S")):
+            return self.parse_angle(text, "lat")
+        if text.endswith(("E", "W")):
+            return self.parse_angle(text, "lon")
+        raise ValueError("DMS 格式错误: 缺少方向 (如 'N', 'S', 'E', 'W')")
 
     def parse_angle(self, text, coord_type):
         """Accept decimal degrees or explicit degree:minute:second hemisphere input."""
+        if coord_type not in ("lat", "lon"):
+            raise ValueError("coord_type 必须是 'lat' 或 'lon'")
         text = text.strip().upper()
         if ":" in text:
             if not text.endswith(tuple("NS" if coord_type == "lat" else "EW")):
@@ -109,7 +99,9 @@ class CoordinateConverterCore:
             degrees, minutes, seconds = map(float, parts)
             if degrees < 0 or not 0 <= minutes < 60 or not 0 <= seconds < 60:
                 raise ValueError("度分秒数值无效")
-            value = self.convert_dms_to_decimal(text)
+            value = degrees + minutes / 60 + seconds / 3600
+            if text[-1] in "SW":
+                value = -value
         else:
             value = float(text)
         limit = 90 if coord_type == "lat" else 180
@@ -119,27 +111,26 @@ class CoordinateConverterCore:
 
     # ----------------- 坐标转换函数 -----------------
     def _transform(self, source_crs, target_crs, *coordinates):
-        if not all(isfinite(value) for value in coordinates):
-            raise ValueError("坐标必须是有限数值")
         try:
             transformer = _transformer(source_crs, target_crs)
-            result = transformer.transform(*coordinates, errcheck=True)
-            try:
-                operation = transformer.get_last_used_operation()
-            except pyproj.exceptions.ProjError:
-                operation = transformer
-            self.last_operation = {
-                "description": operation.description,
-                "accuracy_metres": operation.accuracy if operation.accuracy >= 0 else None,
-                "area": operation.area_of_use.name if operation.area_of_use else None,
-                "ballpark": (any(step.has_ballpark_transformation for step in operation.operations)
-                             if operation.operations else None),
-            }
         except pyproj.exceptions.ProjError as exc:
             raise ValueError(f"坐标转换失败: {exc}") from exc
-        if not all(isfinite(value) for value in result):
-            raise ValueError("转换结果不是有限数值")
+        result = _run_transform(transformer, coordinates)
+        self._record_operation(transformer)
         return result
+
+    def _record_operation(self, transformer):
+        try:
+            operation = transformer.get_last_used_operation()
+        except pyproj.exceptions.ProjError:
+            operation = transformer
+        self.last_operation = {
+            "description": operation.description,
+            "accuracy_metres": operation.accuracy if operation.accuracy >= 0 else None,
+            "area": operation.area_of_use.name if operation.area_of_use else None,
+            "ballpark": (any(step.has_ballpark_transformation for step in operation.operations)
+                         if operation.operations else None),
+        }
 
     def geodetic_to_ecef(self, lat_deg, lon_deg, h, source_crs, target_crs):
         """大地坐标 -> ECEF；公共接口纬度在前，PROJ 经度在前。"""
@@ -197,43 +188,51 @@ class CoordinateConverterCore:
         a 2D CRS is carried through; it is not a vertical datum conversion.
         Legacy convert_point retains latitude-first and its output shapes.
         """
+        return self.prepare_crs(source_crs, target_crs, manual=manual)(x, y, z)
+
+    def prepare_crs(self, source_crs, target_crs, *, manual=None, record_operation=True):
+        """Prepare invariant CRS checks once. Returned callable accepts varying points/heights."""
         try:
-            source = pyproj.CRS.from_user_input(source_crs)
-            target = pyproj.CRS.from_user_input(target_crs)
+            source, target = map(pyproj.CRS.from_user_input, (source_crs, target_crs))
         except pyproj.exceptions.CRSError as exc:
             raise ValueError(str(exc)) from exc
         for crs in (source, target):
             if not (crs.is_geographic or crs.is_projected or crs.is_geocentric) or crs.is_compound:
                 raise ValueError("Only geographic, projected and geocentric CRS are supported")
-        if z is None and (source.is_geocentric or target.is_geocentric
-                          or len(source.axis_info) == 3 or len(target.axis_info) == 3):
-            raise ValueError("An explicit height / third coordinate is required for this 3D conversion")
+        needs_height = any(crs.is_geocentric or len(crs.axis_info) == 3 for crs in (source, target))
         if any(crs.is_geographic and any(axis.unit_name != "degree" for axis in crs.axis_info[:2])
                for crs in (source, target)):
             raise ValueError("Geographic CRS with non-degree angular units are not yet supported")
-        if source.is_geographic and (abs(x) > 180 or abs(y) > 90):
-            raise ValueError("Longitude / latitude outside valid degree range")
-        if manual is not None:
-            return self._manual_transform(x, y, z, source, target, manual)
-        # Promote horizontal CRS only when a genuine 3D operation needs height.
-        if z is not None and (source.is_geocentric or target.is_geocentric
-                              or len(source.axis_info) == 3 or len(target.axis_info) == 3):
-            source, target = source.to_3d(), target.to_3d()
-        coordinates = (x, y) if z is None else (x, y, z)
-        return self._transform(source, target, *coordinates)
+        geographic = source.is_geographic
+        try:
+            if manual is not None:
+                transform = self._prepare_manual(source, target, manual, record_operation)
+            else:
+                if needs_height:
+                    source, target = source.to_3d(), target.to_3d()
+                transformer = _transformer(source, target)
+        except pyproj.exceptions.ProjError as exc:
+            raise ValueError(f"坐标转换失败: {exc}") from exc
 
-    def _manual_transform(self, x, y, z, source, target, manual):
-        """Explicit local WGS84-frame adjustment; never an inferred datum relation.
+        def convert(x, y, z):
+            if z is None and needs_height:
+                raise ValueError("An explicit height / third coordinate is required for this 3D conversion")
+            if geographic and (abs(x) > 180 or abs(y) > 90):
+                raise ValueError("Longitude / latitude outside valid degree range")
+            if manual is not None:
+                return transform(x, y, z)
+            coordinates = (x, y) if z is None else (x, y, z)
+            result = _run_transform(transformer, coordinates)
+            if record_operation:
+                self._record_operation(transformer)
+            return result
 
-        Restrict adapters to the WGS84 datum so their only job is coordinate
-        representation conversion. Bound/dynamic/other datums are not supported.
-        PROJ performs both the Cartesian Helmert and representation conversions.
-        """
-        if z is None:
-            raise ValueError("Manual Helmert requires explicit ellipsoidal height / Z")
-        if not all(isfinite(v) for v in (x, y, z)):
-            raise ValueError("Coordinates must be finite")
-        wgs = pyproj.CRS(4978).datum
+        return convert
+
+    def _prepare_manual(self, source, target, manual, record_operation):
+        """Prepare an explicit Helmert adjustment between unbound WGS84 CRSs."""
+        ecef = pyproj.CRS(4978)
+        wgs = ecef.datum
         for crs in (source, target):
             if crs.is_bound or crs.datum != wgs:
                 raise ValueError("Manual Helmert currently supports only unbound WGS84 CRS")
@@ -252,21 +251,26 @@ class CoordinateConverterCore:
         step = ' '.join(f'+{key}={value:.17g}' for key, value in
                         zip(('x', 'y', 'z', 'rx', 'ry', 'rz', 's'), values))
         pipeline = f'+proj=pipeline +step +proj=helmert {step} +convention={convention} +exact'
-        try:
-            cartesian = _transformer(source.to_3d(), pyproj.CRS(4978)).transform(x, y, z, errcheck=True)
-            shifted = pyproj.Transformer.from_pipeline(pipeline).transform(
-                *cartesian, direction=direction.upper(), errcheck=True)
-            result = _transformer(pyproj.CRS(4978), target.to_3d()).transform(*shifted, errcheck=True)
-        except pyproj.exceptions.ProjError as exc:
-            raise ValueError(str(exc)) from exc
-        if not all(isfinite(v) for v in result):
-            raise ValueError("Manual operation produced non-finite coordinates")
-        self.last_operation = {
-            'description': f'User-specified Helmert / 用户指定七参数 · {direction} · {convention}',
-            'accuracy_metres': None, 'ballpark': False, 'area': None,
-            'pipeline': pipeline, 'direction': direction,
-        }
-        return result
+        to_cartesian = _transformer(source.to_3d(), ecef)
+        adjustment = pyproj.Transformer.from_pipeline(pipeline)
+        from_cartesian = _transformer(ecef, target.to_3d())
+        transform_direction = direction.upper()
+
+        def convert(x, y, z):
+            if z is None:
+                raise ValueError("Manual Helmert requires explicit ellipsoidal height / Z")
+            cartesian = _run_transform(to_cartesian, (x, y, z))
+            shifted = _run_transform(adjustment, cartesian, direction=transform_direction)
+            result = _run_transform(from_cartesian, shifted)
+            if record_operation:
+                self.last_operation = {
+                    'description': f'User-specified Helmert / 用户指定七参数 · {direction} · {convention}',
+                    'accuracy_metres': None, 'ballpark': False, 'area': None,
+                    'pipeline': pipeline, 'direction': direction,
+                }
+            return result
+
+        return convert
 
     # ----------------- 批量 / 统一调度 -----------------
     def convert_point(self, x, y, z, src_kind, tgt_kind, source_crs, target_crs):

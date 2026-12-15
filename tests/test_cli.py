@@ -150,6 +150,27 @@ def test_csv_out_to_file(tmp_path, capsys):
     assert abs(vals[0] - -2178657.083) < 1.0
 
 
+def test_csv_invalid_schema_preserves_existing_output(tmp_path, capsys):
+    source = tmp_path / 'in.csv'
+    output = tmp_path / 'out.csv'
+    args = ['geodetic', 'ecef', '--csv', str(source), '--csv-out', str(output)]
+    output.write_bytes(b'existing data\n')
+    for text in ('lat,lon,h,lon\n0,117,42,120\n', 'lat,lon,h\n0,117,42\n"unterminated\n'):
+        source.write_text(text, encoding='utf-8')
+        rc, _, _ = _run(args, capsys)
+        assert rc == 2
+        assert output.read_bytes() == b'existing data\n'
+        assert not list(tmp_path.glob('*.tmp'))
+
+
+def test_legacy_projected_to_geodetic_csv_keeps_header_width(tmp_path, capsys):
+    source = tmp_path / 'in.csv'
+    source.write_text('x,y,z\n500000,0,42\n', encoding='utf-8')
+    rc, out, _ = _run(['plane', 'geodetic', '--projection', 'UTM', '--zone', '50', '--csv', str(source)], capsys)
+    assert rc == 0
+    assert out.splitlines() == ['lat,lon,h', '0.000000,117.000000,']
+
+
 def test_cli_imports_no_pyside6():
     """CLI 源码不引用 Qt —— 零 GUI 依赖才能进容器 pipeline。"""
     src = Path(cli.__file__).read_text(encoding="utf-8")

@@ -111,6 +111,8 @@ class CsvWorker(QThread):
         skipped = 0
 
         try:
+            if self.crs_mode:
+                convert_crs = converter.prepare_crs(src_crs, tgt_crs, manual=self.manual, record_operation=False)
             with (
                 open(in_path, newline="", encoding="utf-8-sig") as fin,
                 atomic_csv_output(in_path, out_path) as fout,
@@ -124,7 +126,7 @@ class CsvWorker(QThread):
                         self.progress_changed.emit(i + 1)
                     if self.append and row and len(row) != width:
                         raise ValueError(f'CSV record {i + 1}: inconsistent column count / 列数不一致')
-                    original = list(row)
+                    original = row
                     if i == 0 and self.has_header:
                         self.stats['header'] += 1
                         if self.append:
@@ -136,33 +138,20 @@ class CsvWorker(QThread):
                         if self.append:
                             writer.writerow((original or [''] * (width or 0)) + ['', '', '', 'blank', ''])
                         continue
-                    if self.columns is not None:
-                        if i == 0 and self.has_header:
-                            continue
-                        try:
+                    error = 'missing_coordinate_column'
+                    try:
+                        if self.columns is not None:
                             row = [row[index] if index is not None else "" for index in self.columns]
-                        except IndexError:
-                            self.stats['failed'] += 1
-                            skipped += 1
-                            if self.append:
-                                writer.writerow(original + ['', '', '', 'error', 'missing_coordinate_column'])
-                            continue
-                    # 首行 header 识别 (x/y/z 大小写不敏感, 允许常见别名 lat/lon/h, X/Y/Z)
-                    if i == 0 and not self.append:
-                        cells = [c.strip().lower() for c in row]
-                        if all(
-                            c in {"x", "y", "z", "lat", "lon", "h", "latitude", "longitude", "height"} for c in cells
+                        if i == 0 and not self.append and all(
+                            cell.strip().lower() in {"x", "y", "z", "lat", "lon", "h", "latitude", "longitude", "height"}
+                            for cell in row
                         ):
                             self.stats['header'] += 1
                             skipped += 1
                             continue
-                    if len(row) < (2 if self.crs_mode else 3):
-                        self.stats['failed'] += 1
-                        skipped += 1
-                        if self.append:
-                            writer.writerow(original + ['', '', '', 'error', 'missing_coordinate_column'])
-                        continue
-                    try:
+                        if len(row) < (2 if self.crs_mode else 3):
+                            raise ValueError(error)
+                        error = 'invalid_numeric_coordinate'
                         x = float(row[0])
                         y = float(row[1])
                         z = float(row[2]) if len(row) > 2 and row[2].strip() else None
@@ -170,28 +159,23 @@ class CsvWorker(QThread):
                             raise ValueError('Non-finite coordinate')
                         if z is None and not self.crs_mode:
                             raise ValueError("Missing third coordinate")
-                    except ValueError:
-                        self.stats['failed'] += 1
-                        skipped += 1
-                        if self.append:
-                            writer.writerow(original + ['', '', '', 'error', 'invalid_numeric_coordinate'])
-                        continue
-                    try:
+                        error = None
                         if self.crs_mode:
                             first, second = (y, x) if src_kind == "geodetic" else (x, y)
-                            result = converter.convert_crs(first, second, z, src_crs, tgt_crs, manual=self.manual)
+                            result = convert_crs(first, second, z)
                             if tgt_kind == "geodetic" and not self.append:
                                 result = (result[1], result[0], *result[2:])
                         else:
                             result = converter.convert_point(x, y, z, src_kind, tgt_kind, src_crs, tgt_crs)
                             if self.append and tgt_kind == 'geodetic':
                                 result = (result[1], result[0], *result[2:])
-                    except ValueError as exc:
+                    except (IndexError, ValueError) as exc:
+                        if error is None and isinstance(exc, IndexError):
+                            raise
                         self.stats['failed'] += 1
-                        if self.append:
-                            writer.writerow(original + ['', '', '', 'error', str(exc)[:240]])
                         skipped += 1
-                        # 单点失败不终止整批 (e.g. 某行超带号范围); 状态条会汇总。
+                        if self.append:
+                            writer.writerow(original + ['', '', '', 'error', error or str(exc)[:240]])
                         continue
                     values = [f"{v:.6f}" for v in result]
                     if self.crs_mode and len(values) == 2:

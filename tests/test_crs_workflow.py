@@ -4,6 +4,19 @@ import pytest
 from core import CoordinateConverterCore
 
 
+def test_prepared_crs_handles_mixed_heights_without_replacing_operation_metadata():
+    core = CoordinateConverterCore()
+    core.convert_crs(0, 0, 0, 4979, 4978)
+    metadata = core.last_operation.copy()
+    convert = core.prepare_crs(4326, 32650, record_operation=False)
+    assert convert(117, 0, None) == pytest.approx((500000, 0))
+    assert convert(117, 0, 42) == pytest.approx((500000, 0, 42))
+    for x, y, z in ((181, 0, 42), (117, 91, None), (117, float('nan'), None)):
+        with pytest.raises(ValueError):
+            convert(x, y, z)
+    assert core.last_operation == metadata
+
+
 def test_geographic_same_kind_different_crs():
     core = CoordinateConverterCore()
     result = core.convert_point(0, 0, 0, "geodetic", "geodetic", "EPSG:4326", "EPSG:4490")

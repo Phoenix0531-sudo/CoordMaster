@@ -1,14 +1,16 @@
 """Real Windows portable executable checks: independent process, GUI clicks, CSV.
 
 Run on Windows after a successful build:
-    uv run --offline --with pywinauto --with Pillow python scripts/verify_portable.py
+    uv run --offline --with pywinauto --with Pillow python scripts/verify_portable.py --archive PATH
 
-Only temporary user preferences and CSV input/output are created.
+The extracted app, isolated preferences, CSV files and screenshots are retained
+in the unique temporary directory printed at startup.
 """
 from __future__ import annotations
 
 import argparse
 import csv
+import hashlib
 import math
 import os
 import subprocess
@@ -18,8 +20,6 @@ import time
 import zipfile
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parents[1]
-ARCHIVE = ROOT / "dist" / "CoordMaster-Windows-x64.zip"
 SCENARIOS = ('ecef', 'crs', 'csv_append', 'csv_same_path', 'csv_overwrite', 'csv_legacy', 'settings',
              'help_navigation', 'map_dock', 'manual_single', 'manual_csv', 'layout')
 RESULTS = dict.fromkeys(SCENARIOS, 'NOT_RUN')
@@ -554,8 +554,11 @@ def main():
     if sys.platform != "win32":
         raise RuntimeError("Only supported on Windows")
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('--archive', type=Path, default=ARCHIVE, help='Portable ZIP to verify')
-    archive_path = parser.parse_args().archive.resolve()
+    parser.add_argument('--archive', type=Path, required=True, help='Exact portable ZIP to verify')
+    args = parser.parse_args()
+    if not __debug__:
+        parser.error('Verification requires Python assertions; disable optimized mode')
+    archive_path = args.archive.resolve()
     proc = None
     window = None
     exit_code = 2
@@ -567,8 +570,12 @@ def main():
         scratch = tempfile.mkdtemp(prefix="coordmaster-exe-verify-")
         print("ISOLATED_EVIDENCE_DIR", scratch, flush=True)
         isolated = Path(scratch)
-        with zipfile.ZipFile(archive_path) as archive:
-            archive.extractall(isolated / "extracted")
+        with archive_path.open('rb') as stream:
+            digest = hashlib.file_digest(stream, 'sha256').hexdigest()
+            print(f'ARCHIVE path={archive_path} sha256={digest}', flush=True)
+            stream.seek(0)
+            with zipfile.ZipFile(stream) as archive:
+                archive.extractall(isolated / "extracted")
         exe = isolated / "extracted" / "CoordMaster" / "CoordMaster.exe"
         if not exe.is_file():
             raise AssertionError(f"Portable ZIP missing CoordMaster.exe: {exe}")

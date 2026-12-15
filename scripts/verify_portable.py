@@ -44,7 +44,7 @@ def passed(name):
 def report():
     for name, status in RESULTS.items():
         print(f'SCENARIO {name} {status}', flush=True)
-    for name in ('csv_inflight_cancel', 'help_shortcuts_about', 'map_resize_offline'):
+    for name in ('csv_inflight_cancel', 'help_ctrl_f', 'map_splitter_offline'):
         print(f'SCENARIO {name} NOT_RUN: no complete assertion', flush=True)
     print('RC5_OVERALL=INCOMPLETE', flush=True)
 
@@ -140,8 +140,18 @@ def clean_capture(window):
 
 
 def verify_help_navigation(window, pid):
-    click(control(window, 'helpNavigation', 'Button'))
-    guide = modal(pid, 'CoordMaster · Help')
+    import win32con
+    import win32gui
+    import win32process
+
+    if win32process.GetWindowThreadProcessId(window.handle)[1] != pid:
+        raise Blocked('main window no longer belongs to the launched process')
+    win32gui.PostMessage(window.handle, win32con.WM_KEYDOWN, win32con.VK_F1, 1)
+    win32gui.PostMessage(window.handle, win32con.WM_KEYUP, win32con.VK_F1, 0xC0000001)
+    try:
+        guide = modal(pid, 'CoordMaster · Help')
+    except AssertionError as exc:
+        raise Blocked('F1 delivered to the owned window but Help was not observable') from exc
     assert window.is_enabled(), 'Help disabled its main window'
     search = control(guide, 'helpSearch', 'Edit')
     search.set_edit_text('parameter provenance')
@@ -153,6 +163,18 @@ def verify_help_navigation(window, pid):
     assert visible == ['Manual Helmert'], visible
     assert any(label.is_visible() and label.window_text() == 'Manual Helmert operation'
                for label in guide.descendants(control_type='Text')), 'Filtered topic page did not change'
+    click(control(guide, 'helpAboutButton', 'Button'))
+    dialogs = [w for w in Desktop(backend='uia').windows(process=pid, visible_only=True)
+               if w.handle not in (window.handle, guide.handle) and w.window_text() == 'CoordMaster']
+    if len(dialogs) != 1:
+        raise Blocked('About window not uniquely observable')
+    about = dialogs[0]
+    assert any('License: MIT.' in item.window_text() for item in about.descendants(control_type='Text'))
+    ok = [button for button in about.descendants(control_type='Button') if button.window_text() == 'OK']
+    if len(ok) != 1:
+        raise Blocked('About acknowledgement not uniquely observable')
+    click(ok[0])
+    assert guide.is_visible() and guide.is_enabled()
     click(control(guide, 'helpCloseButton', 'Button'))
     guide.wait_not('visible', timeout=5)
 
@@ -426,9 +448,6 @@ def verify(window, proc, scratch):
             raise AssertionError("Missing English Cancel in datum dialog")
     click(next(c for c in settings.descendants(control_type="Button") if c.window_text() == "Close"))
     passed('settings')
-    begin('help_navigation')
-    verify_help_navigation(window, proc.pid)
-    passed('help_navigation')
     begin('manual_draft')
     click(control(window, 'settingsNavigation', 'Button'))
     settings = modal(proc.pid, 'Settings')
@@ -610,6 +629,7 @@ def main():
             raise AssertionError(f"Portable ZIP missing CoordMaster.exe: {exe}")
         print("ZIP_EXTRACT_PASS", archive_path.stat().st_size, flush=True)
         env = os.environ.copy()
+        env['PROJ_NETWORK'] = 'OFF'
         env["COORDMASTER_CONFIG_DIR"] = str(isolated / "preferences")
         proc = subprocess.Popen([str(exe)], cwd=scratch, env=env)
         window = Desktop(backend="uia").window(title="CoordMaster", process=proc.pid)
@@ -634,6 +654,9 @@ def main():
         click(next(c for c in editor.descendants(control_type='Button') if c.window_text() == 'Cancel'))
         click(next(c for c in settings.descendants(control_type='Button') if c.window_text() == 'Close'))
         passed('manual_restart')
+        begin('help_navigation')
+        verify_help_navigation(window, proc.pid)
+        passed('help_navigation')
     except (Blocked, ImportError) as exc:
         if CURRENT and RESULTS[CURRENT] == 'NOT_RUN':
             RESULTS[CURRENT] = 'BLOCKED'

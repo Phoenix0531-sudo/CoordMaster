@@ -21,7 +21,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 ARCHIVE = ROOT / "dist" / "CoordMaster-Windows-x64.zip"
 SCENARIOS = ('ecef', 'crs', 'csv_append', 'csv_same_path', 'csv_overwrite', 'csv_legacy', 'settings',
-             'manual_single', 'manual_csv', 'layout')
+             'help_navigation', 'manual_single', 'manual_csv', 'layout')
 RESULTS = dict.fromkeys(SCENARIOS, 'NOT_RUN')
 CURRENT = None
 
@@ -43,7 +43,7 @@ def passed(name):
 def report():
     for name, status in RESULTS.items():
         print(f'SCENARIO {name} {status}', flush=True)
-    for name in ('csv_inflight_cancel', 'helmert_draft_activation_restart', 'help', 'map_dock'):
+    for name in ('csv_inflight_cancel', 'helmert_draft_activation_restart', 'help_shortcuts_about', 'map_dock'):
         print(f'SCENARIO {name} NOT_RUN: no complete assertion', flush=True)
     print('RC5_OVERALL=INCOMPLETE', flush=True)
 
@@ -136,6 +136,24 @@ def clean_capture(window):
             if win32process.GetWindowThreadProcessId(owner)[1] != pid:
                 raise Blocked('capture target occluded')
     return window.capture_as_image()
+
+
+def verify_help_navigation(window, pid):
+    click(control(window, 'helpNavigation', 'Button'))
+    guide = modal(pid, 'CoordMaster · Help')
+    assert window.is_enabled(), 'Help disabled its main window'
+    search = control(guide, 'helpSearch', 'Edit')
+    search.set_edit_text('parameter provenance')
+    topics = control(guide, 'helpNavigationList')
+    visible = [item.window_text() for item in topics.descendants(control_type='ListItem')
+               if item.is_visible()]
+    if not visible:
+        raise Blocked('filtered help topics are not observable')
+    assert visible == ['Manual Helmert'], visible
+    assert any(label.is_visible() and label.window_text() == 'Manual Helmert operation'
+               for label in guide.descendants(control_type='Text')), 'Filtered topic page did not change'
+    click(control(guide, 'helpCloseButton', 'Button'))
+    guide.wait_not('visible', timeout=5)
 
 
 def verify(window, proc, scratch):
@@ -370,6 +388,9 @@ def verify(window, proc, scratch):
             raise AssertionError("Missing English Cancel in datum dialog")
     click(next(c for c in settings.descendants(control_type="Button") if c.window_text() == "Close"))
     passed('settings')
+    begin('help_navigation')
+    verify_help_navigation(window, proc.pid)
+    passed('help_navigation')
     begin('manual_single')
     # Exercise the advanced operation through the normal Settings entry.
     click(control(window, "settingsNavigation", "Button"))
